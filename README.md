@@ -68,15 +68,38 @@ Approved farmers can connect directly with other verified farmers without exposi
 
 ## 3. Admin Portal: How to Create Admins, Sign In & Approve Farmers
 
-### Step 1: Create Your First Super Admin (Command Prompt)
-No hardcoded `admin/admin` credentials exist. Create your first `Super Admin` from the terminal:
+### Step 1: Create a New Admin (If None Exists)
+There are **no hardcoded or default `admin/admin` credentials** in this project. Because `db.sqlite3` is not committed to Git, a fresh setup starts with **zero admin accounts**.
+
+#### Option A — Interactive Super Admin Creation (Recommended)
+Run these commands in your terminal after running `python manage.py migrate` and `python manage.py seed_cropsathi`:
 
 ```bash
 cd /Users/arindamganguly/Cropic/Cropic
 source .venv/bin/activate
 python manage.py createsuperuser
 ```
-Follow the prompts to enter a **Username**, **Email**, and strong **Password**.
+Enter a **Username**, **Email**, and strong **Password** when prompted. A Django superuser automatically gets full **Super Admin** access to `/admin-portal/`.
+
+#### Option B — Check Existing Admins or Create a Role-Specific Admin via Terminal
+To check whether any admin exists in the database:
+```bash
+python manage.py shell -c "from django.contrib.auth.models import User; print(list(User.objects.filter(is_staff=True).values('username', 'email', 'is_superuser')))"
+```
+To create a staff admin with a specific role (`Verification Admin`, `Content Admin`, `Analyst`, or `Super Admin`) from the terminal:
+```bash
+python manage.py shell -c "
+from django.contrib.auth.models import User, Group
+from adminportal.roles import ensure_admin_roles
+ensure_admin_roles()
+u = User.objects.create_user(username='verifier1', email='verifier1@example.com', password='ReplaceWithStrongPassword#2026', is_staff=True)
+u.groups.add(Group.objects.get(name='Verification Admin'))
+print('Created admin:', u.username)
+"
+```
+
+#### Option C — Create Additional Admins Inside the Admin Portal UI
+Once signed in as a **Super Admin**, go to **Settings** (`http://127.0.0.1:8000/admin-portal/settings/`) → **Create New Admin User** to add accounts and assign roles via the UI.
 
 ### Step 2: Sign In to the Admin Portal
 1. Click the **🛡️ Admin Login** button in the top navigation bar (or visit `http://127.0.0.1:8000/admin-portal/login/`).
