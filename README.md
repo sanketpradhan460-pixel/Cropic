@@ -71,34 +71,41 @@ Approved farmers can connect directly with other verified farmers without exposi
 ### Step 1: Create a New Admin (If None Exists)
 There are **no hardcoded or default `admin/admin` credentials** in this project. Because `db.sqlite3` is not committed to Git, a fresh setup starts with **zero admin accounts**.
 
-#### Option A — Interactive Super Admin Creation (Recommended)
-Run these commands in your terminal after running `python manage.py migrate` and `python manage.py seed_cropsathi`:
+#### Option A — Interactive Super Admin Creation (Username + Gmail, Prompts Safely for Password)
+Run these commands in your terminal after `python manage.py migrate` and `python manage.py seed_cropsathi`:
 
 ```bash
 cd /Users/arindamganguly/Cropic/Cropic
 source .venv/bin/activate
-python manage.py createsuperuser
+python manage.py createsuperuser --username myadmin --email myemail@gmail.com
 ```
-Enter a **Username**, **Email**, and strong **Password** when prompted. A Django superuser automatically gets full **Super Admin** access to `/admin-portal/`.
+Type and confirm your **Password** when prompted. A Django superuser automatically gets full **Super Admin** access to `/admin-portal/`.
 
-#### Option B — Check Existing Admins or Create a Role-Specific Admin via Terminal
+#### Option B — Single-Command Super Admin Creation (Username + Gmail + Password)
+```bash
+cd /Users/arindamganguly/Cropic/Cropic
+source .venv/bin/activate
+DJANGO_SUPERUSER_PASSWORD='YourStrongPassword@2026' python manage.py createsuperuser --noinput --username myadmin --email myemail@gmail.com
+```
+
+#### Option C — Check Existing Admins or Create a Role-Specific Admin via Terminal
 To check whether any admin exists in the database:
 ```bash
 python manage.py shell -c "from django.contrib.auth.models import User; print(list(User.objects.filter(is_staff=True).values('username', 'email', 'is_superuser')))"
 ```
-To create a staff admin with a specific role (`Verification Admin`, `Content Admin`, `Analyst`, or `Super Admin`) from the terminal:
+To create a staff admin with a specific role (`Verification Admin`, `Content Admin`, `Analyst`, or `Super Admin`) using username, Gmail, and password:
 ```bash
 python manage.py shell -c "
 from django.contrib.auth.models import User, Group
 from adminportal.roles import ensure_admin_roles
 ensure_admin_roles()
-u = User.objects.create_user(username='verifier1', email='verifier1@example.com', password='ReplaceWithStrongPassword#2026', is_staff=True)
+u = User.objects.create_user(username='myadmin', email='myemail@gmail.com', password='YourStrongPassword@2026', is_staff=True)
 u.groups.add(Group.objects.get(name='Verification Admin'))
 print('Created admin:', u.username)
 "
 ```
 
-#### Option C — Create Additional Admins Inside the Admin Portal UI
+#### Option D — Create Additional Admins Inside the Admin Portal UI
 Once signed in as a **Super Admin**, go to **Settings** (`http://127.0.0.1:8000/admin-portal/settings/`) → **Create New Admin User** to add accounts and assign roles via the UI.
 
 ### Step 2: Sign In to the Admin Portal
