@@ -1,0 +1,11 @@
+# Local development requirements for Python 3.14 / macOS without TensorFlow 2.15 wheels.
+# For full ML inference (Inception CNN), use Python 3.11 with requirements.txt.
+Django>=5.2,<6.0
+gunicorn==21.2.0
+whitenoise==6.6.0
+pillow>=10.2.0
+requests>=2.31.0
+numpy>=1.26.3
+h5py>=3.10.0
+sqlparse>=0.4.4
+asgiref>=3.7.2

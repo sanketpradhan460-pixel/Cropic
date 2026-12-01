@@ -1,0 +1,76 @@
+{% extends "adminportal/base_admin.html" %}
+{% block title %}Applicant {{ applicant.farmer_code }} — CropSathi Admin{% endblock %}
+{% block breadcrumb %}Admin Portal / Registrations / {{ applicant.farmer_code }}{% endblock %}
+{% block page_title %}Application Review: {{ applicant.full_name }}{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="sa-card">
+      <div class="d-flex justify-content-between align-items-start mb-3">
+        <div class="d-flex align-items-center gap-3">
+          {% if applicant.profile_photo %}
+            <img src="{{ applicant.profile_photo.url }}" alt="{{ applicant.full_name }}" class="rounded-circle border" style="width:72px;height:72px;object-fit:cover">
+          {% else %}
+            <div class="rounded-circle bg-success-subtle text-success fw-bold d-flex align-items-center justify-content-center" style="width:72px;height:72px;font-size:26px">
+              {{ applicant.full_name|slice:":1"|upper }}
+            </div>
+          {% endif %}
+          <div>
+            <h2 class="h5 fw-bold mb-1">{{ applicant.full_name }}</h2>
+            <div class="text-muted small">Farmer ID: <strong>{{ applicant.farmer_code }}</strong></div>
+          </div>
+        </div>
+        <span class="status-badge st-{{ applicant.verification_status }}">{{ applicant.get_verification_status_display }}</span>
+      </div>
+
+      <table class="table table-sm mb-0">
+        <tr><th style="width:180px">Email</th><td>{{ applicant.user.email }}</td></tr>
+        <tr><th>Phone</th><td>{{ applicant.phone }}</td></tr>
+        <tr><th>Village</th><td>{{ applicant.village|default:"—" }}</td></tr>
+        <tr><th>District</th><td>{{ applicant.district }}</td></tr>
+        <tr><th>State</th><td>{{ applicant.state|default:"—" }}</td></tr>
+        <tr><th>Primary Crop</th><td>{{ applicant.primary_crop|title }}</td></tr>
+        <tr><th>Preferred Language</th><td>{{ applicant.get_preferred_language_display }}</td></tr>
+        <tr><th>ID Verification</th><td>{{ applicant.id_type }} (last 4: {{ applicant.id_last4|default:"----" }})</td></tr>
+        <tr><th>Submitted At</th><td>{{ applicant.submitted_at|date:"d M Y, H:i" }}</td></tr>
+        {% if applicant.reviewed_at %}
+          <tr><th>Reviewed At</th><td>{{ applicant.reviewed_at|date:"d M Y, H:i" }}</td></tr>
+          <tr><th>Reviewed By</th><td>{{ applicant.reviewed_by.username|default:"—" }}</td></tr>
+        {% endif %}
+        {% if applicant.rejection_reason %}
+          <tr><th>Rejection Reason</th><td class="text-danger fw-semibold">{{ applicant.rejection_reason }}</td></tr>
+        {% endif %}
+      </table>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="sa-card">
+      <h3 class="h6 fw-bold mb-3">Verification Decision</h3>
+      {% if applicant.verification_status == 'pending' %}
+        <form method="post" action="{% url 'adminportal:approve_registration' applicant.pk %}" class="mb-3" onsubmit="return confirm('Approve this farmer and enable login access immediately?');">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{% url 'adminportal:registration_detail' applicant.pk %}">
+          <button type="submit" class="btn btn-success w-100 fw-semibold">Approve Application &amp; Enable Login</button>
+        </form>
+
+        <hr>
+        <form method="post" action="{% url 'adminportal:reject_registration' applicant.pk %}" onsubmit="return confirm('Reject this application?');">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{% url 'adminportal:registration_detail' applicant.pk %}">
+          <label class="form-label small fw-semibold" for="rejReason">Rejection Reason (required)</label>
+          <textarea id="rejReason" name="rejection_reason" class="form-control mb-2" rows="3" required placeholder="Specify why this registration cannot be approved..."></textarea>
+          <button type="submit" class="btn btn-outline-danger w-100">Reject Application</button>
+        </form>
+      {% else %}
+        <div class="alert alert-info mb-3">
+          This application has already been reviewed (status: <strong>{{ applicant.get_verification_status_display }}</strong>).
+        </div>
+        <a href="{% url 'adminportal:farmer_detail' applicant.pk %}" class="btn btn-outline-primary w-100 mb-2">Open Farmer Record</a>
+      {% endif %}
+      <a href="{% url 'adminportal:registrations' %}" class="btn btn-outline-secondary w-100 mt-2">← Back to Queue</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

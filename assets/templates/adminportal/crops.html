@@ -1,0 +1,94 @@
+{% extends "adminportal/base_admin.html" %}
+{% block title %}Crops Management — CropSathi Admin{% endblock %}
+{% block breadcrumb %}Admin Portal / Crops{% endblock %}
+{% block page_title %}Crop Catalog Management{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-4">
+    <div class="sa-card">
+      <h2 class="h6 fw-bold mb-3">{% if edit_crop %}Edit Crop: {{ edit_crop.name }}{% else %}Add New Crop{% endif %}</h2>
+      <form method="post" action="{% url 'adminportal:crops' %}">
+        {% csrf_token %}
+        {% if edit_crop %}
+          <input type="hidden" name="crop_id" value="{{ edit_crop.pk }}">
+        {% endif %}
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Crop Name *</label>
+          <input type="text" name="name" class="form-control" required value="{{ edit_crop.name|default:'' }}">
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Scientific Name</label>
+          <input type="text" name="scientific_name" class="form-control" value="{{ edit_crop.scientific_name|default:'' }}">
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Category</label>
+          <input type="text" name="category" class="form-control" value="{{ edit_crop.category|default:'Food Crop' }}">
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Growing Season</label>
+          <input type="text" name="growing_season" class="form-control" value="{{ edit_crop.growing_season|default:'' }}" placeholder="e.g. Kharif / Rabi">
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Supported Disease Classes</label>
+          <input type="text" name="supported_disease_classes" class="form-control" value="{{ edit_crop.supported_disease_classes|default:'' }}">
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Description</label>
+          <textarea name="description" class="form-control" rows="2">{{ edit_crop.description|default:'' }}</textarea>
+        </div>
+        <div class="d-flex gap-2">
+          <button type="submit" class="btn btn-success flex-fill">{% if edit_crop %}Update Crop{% else %}Create Crop{% endif %}</button>
+          {% if edit_crop %}
+            <a href="{% url 'adminportal:crops' %}" class="btn btn-outline-secondary">Cancel</a>
+          {% endif %}
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="sa-card">
+      <div class="table-wrap">
+        <table class="table align-middle mb-0">
+          <thead><tr><th>Crop</th><th>Category &amp; Season</th><th>Diseases</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody>
+            {% for c in crops %}
+              <tr>
+                <td>
+                  <div class="fw-bold">{{ c.name }}</div>
+                  <small class="text-muted fst-italic">{{ c.scientific_name|default:"—" }}</small>
+                </td>
+                <td><div>{{ c.category }}</div><small class="text-muted">{{ c.growing_season|default:"—" }}</small></td>
+                <td><span class="badge text-bg-light border">{{ c.disease_count }}</span></td>
+                <td>
+                  {% if c.is_active %}
+                    <span class="status-badge st-approved">Active</span>
+                  {% else %}
+                    <span class="status-badge st-archived">Archived</span>
+                  {% endif %}
+                </td>
+                <td>
+                  <div class="d-flex gap-1">
+                    <a href="?edit={{ c.pk }}" class="btn btn-sm btn-outline-primary">Edit</a>
+                    <form method="post" action="{% url 'adminportal:crops' %}" class="m-0">
+                      {% csrf_token %}
+                      <input type="hidden" name="action" value="toggle">
+                      <input type="hidden" name="crop_id" value="{{ c.pk }}">
+                      <button type="submit" class="btn btn-sm btn-outline-{% if c.is_active %}warning{% else %}success{% endif %}">
+                        {% if c.is_active %}Archive{% else %}Activate{% endif %}
+                      </button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="5" class="text-center text-muted py-4">No crops added yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

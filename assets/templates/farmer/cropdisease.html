@@ -1,0 +1,110 @@
+{% extends "farmer/base_cropsathi.html" %}
+{% block title %}Detect Crop Disease — CropSathi AI{% endblock %}
+
+{% block content %}
+<section>
+  <h2>Crop Disease Detection</h2>
+  <p class="sub">Upload a clear daylight leaf photograph. Predictions are powered by the server Inception CNN model and saved to your history.</p>
+
+  <div class="diag cc">
+    <div class="card">
+      <form method="post" action="{% url 'detect_disease' %}" enctype="multipart/form-data">
+        {% csrf_token %}
+        <div class="row" style="justify-content:space-between">
+          <div>
+            <label for="crop" style="margin-top:0">Crop</label>
+            <select id="crop" name="crop">
+              {% for c in crops %}
+                <option value="{{ c.name }}" {% if farmer.primary_crop|lower == c.name|lower %}selected{% endif %}>{{ c.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          {% if inference_status.inference_ready %}
+            <span class="pill g">Inception CNN Ready</span>
+          {% else %}
+            <span class="pill y">Prediction Service Unavailable</span>
+          {% endif %}
+        </div>
+
+        <label class="drop" for="leafInput" style="margin-top:14px">
+          <input type="file" id="leafInput" name="image" accept="image/*" capture="environment" hidden required>
+          <span id="leafHint">Tap to choose or capture a leaf photo (JPG / PNG / WebP, max 5 MB)</span>
+          <img id="leafPrev" alt="Preview" hidden>
+        </label>
+
+        <div class="row" style="margin-top:14px">
+          <button type="submit" class="btn">Analyze Leaf</button>
+          <a href="{% url 'my_predictions' %}" class="btn o">My Prediction History</a>
+        </div>
+      </form>
+
+      {% if not inference_status.inference_ready %}
+        <div class="alert" style="margin-top:12px">
+          <strong>Inference Unavailable:</strong> {{ inference_status.model_file_status }}
+          {% if not inference_status.tensorflow_installed %}
+            TensorFlow is not installed in this Python runtime. You may still upload and record images, or configure a Python 3.11 TensorFlow 2.15 environment for live CNN inference.
+          {% endif %}
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      {% if prediction_record %}
+        {% if outcome and outcome.available %}
+          {% for w in outcome.quality_warnings %}
+            <div class="alert">{{ w }}</div>
+          {% endfor %}
+          <div class="row" style="justify-content:space-between">
+            <b style="font-size:22px">{{ prediction_record.predicted_disease }}</b>
+            <span class="pill g">{{ outcome.top_predictions.0.confidence_pct }}%</span>
+          </div>
+          <div class="bar" style="margin:10px 0"><i style="width:{{ outcome.top_predictions.0.confidence_pct }}%"></i></div>
+          <p style="font-size:13px;color:var(--mu)">Model: {{ prediction_record.model_version }} · Confidence is a model estimate, not a replacement for professional agronomy diagnosis.</p>
+          <p><b>🔍 Symptoms:</b> {{ prediction_record.care_tips }}</p>
+          <p><b>💊 Guidance:</b> {{ prediction_record.pesticide_suggestions }}</p>
+          <p><b>🛡️ Prevention:</b> {{ prediction_record.growth_tips }}</p>
+          {% if outcome.top_predictions|length > 1 %}
+            <hr style="border:0;border-top:1px solid var(--bd)">
+            <b>Top 3 Model Candidates</b>
+            <ul style="padding-left:18px;margin:6px 0">
+              {% for cand in outcome.top_predictions %}
+                <li>{{ cand.label }} — {{ cand.confidence_pct }}%</li>
+              {% endfor %}
+            </ul>
+          {% endif %}
+        {% else %}
+          <div class="alert err-box">
+            <strong>Prediction Service Unavailable</strong><br>
+            {{ outcome.error_message|default:"The ML model is currently unavailable." }}
+          </div>
+          <p class="sub">Your image upload was recorded safely (ID #{{ prediction_record.pk }}) without fabricating a prediction.</p>
+        {% endif %}
+      {% else %}
+        <p class="sub">Upload a leaf photo on the left to inspect symptoms, guidance, and model confidence.</p>
+        <div class="alert ok">
+          Tip: Photograph a single leaf in clear daylight with the damaged area in focus.
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  var li = document.getElementById("leafInput");
+  if(li){
+    li.onchange = function(){
+      var f = li.files[0];
+      if(!f) return;
+      var r = new FileReader();
+      r.onload = function(){
+        var p = document.getElementById("leafPrev");
+        p.src = r.result; p.hidden = false;
+        document.getElementById("leafHint").hidden = true;
+      };
+      r.readAsDataURL(f);
+    };
+  }
+</script>
+{% endblock %}

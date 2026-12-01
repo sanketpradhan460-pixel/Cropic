@@ -1,0 +1,175 @@
+{% extends "adminportal/base_admin.html" %}
+{% block title %}Overview — CropSathi Admin{% endblock %}
+{% block breadcrumb %}Admin Portal / Overview{% endblock %}
+{% block page_title %}Operations Overview{% endblock %}
+
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="kpi-card" style="--kpi-c:#15803d">
+      <div class="kpi-label">Total Farmers</div>
+      <div class="kpi-val">{{ total_farmers }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="kpi-card" style="--kpi-c:#f59e0b">
+      <div class="kpi-label">Pending Review</div>
+      <div class="kpi-val text-warning">{{ pending_count }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="kpi-card" style="--kpi-c:#16a34a">
+      <div class="kpi-label">Approved Farmers</div>
+      <div class="kpi-val text-success">{{ approved_count }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="kpi-card" style="--kpi-c:#dc2626">
+      <div class="kpi-label">Rejected</div>
+      <div class="kpi-val text-danger">{{ rejected_count }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="kpi-card" style="--kpi-c:#0891b2">
+      <div class="kpi-label">Predictions (Today / Wk)</div>
+      <div class="kpi-val">{{ total_predictions }}</div>
+      <small class="text-muted">{{ predictions_today }} today · {{ predictions_week }} wk</small>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="kpi-card" style="--kpi-c:#7c3aed">
+      <div class="kpi-label">Feedback Awaiting</div>
+      <div class="kpi-val">{{ feedback_awaiting }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-7">
+    <div class="sa-card h-100">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="h6 fw-bold mb-0">Farmer Registrations (Last 14 Days)</h2>
+        <span class="badge text-bg-light border">Live DB</span>
+      </div>
+      <canvas id="regChart" height="120"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="sa-card h-100">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="h6 fw-bold mb-0">Prediction Distribution</h2>
+        <span class="badge text-bg-{% if inference_status.inference_ready %}success{% else %}warning{% endif %}">
+          ML: {% if inference_status.inference_ready %}Ready{% else %}Unavailable{% endif %}
+        </span>
+      </div>
+      <canvas id="diseaseChart" height="150"></canvas>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="sa-card">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 fw-bold mb-0">Pending Farmer Registrations</h2>
+        {% if can_verify %}
+          <a href="{% url 'adminportal:registrations' %}?status=pending" class="btn btn-sm btn-outline-success">Open Review Queue</a>
+        {% endif %}
+      </div>
+      <div class="table-wrap">
+        <table class="table table-sm align-middle mb-0">
+          <thead><tr><th>Farmer</th><th>District</th><th>Submitted</th><th>Action</th></tr></thead>
+          <tbody>
+            {% for app in recent_pending %}
+              <tr>
+                <td>
+                  <div class="fw-semibold">{{ app.full_name }}</div>
+                  <small class="text-muted">{{ app.farmer_code }} · {{ app.phone }}</small>
+                </td>
+                <td>{{ app.district }}</td>
+                <td><small>{{ app.submitted_at|date:"d M, H:i" }}</small></td>
+                <td>
+                  {% if can_verify %}
+                    <a href="{% url 'adminportal:registration_detail' app.pk %}" class="btn btn-sm btn-success">Review</a>
+                  {% else %}
+                    <span class="status-badge st-pending">Pending</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="4" class="text-muted text-center py-3">No pending registrations right now.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="sa-card">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 fw-bold mb-0">Recent Disease Predictions</h2>
+        <a href="{% url 'adminportal:predictions' %}" class="btn btn-sm btn-outline-secondary">View All</a>
+      </div>
+      <div class="table-wrap">
+        <table class="table table-sm align-middle mb-0">
+          <thead><tr><th>Farmer</th><th>Prediction</th><th>Confidence</th><th>Time</th></tr></thead>
+          <tbody>
+            {% for p in recent_predictions %}
+              <tr>
+                <td>{% if p.farmer_profile %}{{ p.farmer_profile.full_name }}{% elif p.user %}{{ p.user.user_name }}{% else %}Legacy{% endif %}</td>
+                <td>{{ p.predicted_disease|default:p.plant_type }}</td>
+                <td>{% if p.confidence is not None %}{% widthratio p.confidence 1 100 %}%{% else %}N/A{% endif %}</td>
+                <td><small>{{ p.timestamp|date:"d M, H:i" }}</small></td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="4" class="text-muted text-center py-3">No predictions recorded yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  var regLabels = {{ reg_labels_json|safe }};
+  var regValues = {{ reg_values_json|safe }};
+  var disLabels = {{ disease_labels_json|safe }};
+  var disValues = {{ disease_values_json|safe }};
+
+  new Chart(document.getElementById("regChart"), {
+    type: "line",
+    data: {
+      labels: regLabels,
+      datasets: [{
+        label: "Registrations",
+        data: regValues,
+        borderColor: "#15803d",
+        backgroundColor: "rgba(21,128,61,0.12)",
+        fill: true,
+        tension: 0.3
+      }]
+    },
+    options: {responsive:true, plugins:{legend:{display:false}}, scales:{y:{beginAtZero:true, ticks:{precision:0}}}}
+  });
+
+  new Chart(document.getElementById("diseaseChart"), {
+    type: "doughnut",
+    data: {
+      labels: disLabels.length ? disLabels : ["No records"],
+      datasets: [{
+        data: disValues.length ? disValues : [1],
+        backgroundColor: ["#15803d","#0891b2","#f59e0b","#ec4899","#7c3aed","#64748b"]
+      }]
+    },
+    options: {responsive:true, plugins:{legend:{position:"bottom"}}}
+  });
+</script>
+{% endblock %}

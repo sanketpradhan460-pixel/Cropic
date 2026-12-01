@@ -1,0 +1,56 @@
+{% extends "farmer/base_cropsathi.html" %}
+{% block title %}Feedback &amp; Support — CropSathi AI{% endblock %}
+
+{% block content %}
+<section style="max-width:780px;margin:0 auto">
+  <h2>Farmer Feedback &amp; Support</h2>
+  <p class="sub">Share feedback or request assistance from the CropSathi support team.</p>
+
+  <div class="card cc" style="margin-bottom:24px">
+    <form method="post" action="{% url 'farmer_feedback' %}">
+      {% csrf_token %}
+      <div class="diag">
+        <div>
+          <label for="subject">Subject</label>
+          <input type="text" id="subject" name="subject" class="form-field" required placeholder="e.g. Disease prediction question or app feedback">
+        </div>
+        <div>
+          <label for="rating">Experience Rating (1–5)</label>
+          <select id="rating" name="rating" class="form-field">
+            <option value="5">5 — Excellent</option>
+            <option value="4">4 — Good</option>
+            <option value="3">3 — Okay</option>
+            <option value="2">2 — Needs improvement</option>
+            <option value="1">1 — Poor</option>
+          </select>
+        </div>
+      </div>
+
+      <label for="additional_comments">Message / Details *</label>
+      <textarea id="additional_comments" name="additional_comments" rows="4" class="form-field" required placeholder="Describe your feedback or issue..."></textarea>
+
+      <div class="row" style="margin-top:16px">
+        <button type="submit" class="btn">Submit Message</button>
+      </div>
+    </form>
+  </div>
+
+  <h3>Your Past Submissions</h3>
+  {% if my_feedback %}
+    <div class="grid cc">
+      {% for fb in my_feedback %}
+        <div class="card">
+          <div class="row" style="justify-content:space-between">
+            <b>{{ fb.subject }}</b>
+            <span class="pill {% if fb.status == 'resolved' %}g{% elif fb.status == 'in_progress' %}y{% endif %}">{{ fb.get_status_display }}</span>
+          </div>
+          <p style="font-size:14px;margin:8px 0">{{ fb.additional_comments }}</p>
+          <small style="color:var(--mu)">Rating: {{ fb.rating }}/5 · {{ fb.created_at|date:"d M Y, H:i" }}</small>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="sub">You have not submitted any feedback yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

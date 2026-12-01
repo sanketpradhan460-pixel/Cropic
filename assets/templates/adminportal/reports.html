@@ -1,0 +1,64 @@
+{% extends "adminportal/base_admin.html" %}
+{% block title %}Reports &amp; Exports — CropSathi Admin{% endblock %}
+{% block breadcrumb %}Admin Portal / Reports{% endblock %}
+{% block page_title %}Analytics Reports &amp; CSV Exports{% endblock %}
+
+{% block content %}
+<div class="sa-card mb-3">
+  <form method="get" class="row g-2 align-items-end">
+    <div class="col-md-3">
+      <label class="form-label small text-muted">From Date</label>
+      <input type="date" name="from" class="form-control" value="{{ date_from }}">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small text-muted">To Date</label>
+      <input type="date" name="to" class="form-control" value="{{ date_to }}">
+    </div>
+    <div class="col-md-6 d-flex gap-2 flex-wrap">
+      <button type="submit" class="btn btn-success">Apply Range</button>
+      <a href="{% url 'adminportal:reports' %}" class="btn btn-outline-secondary">Reset</a>
+      <a href="{% url 'adminportal:export_registrations' %}?from={{ date_from }}&to={{ date_to }}" class="btn btn-outline-primary">Export Registrations CSV</a>
+      <a href="{% url 'adminportal:export_predictions' %}?from={{ date_from }}&to={{ date_to }}" class="btn btn-outline-primary">Export Predictions CSV</a>
+    </div>
+  </form>
+</div>
+
+<div class="row g-3">
+  <div class="col-md-4">
+    <div class="sa-card h-100">
+      <h2 class="h6 fw-bold">Registrations Summary ({{ total_farmers_range }})</h2>
+      <table class="table table-sm mb-0">
+        {% for row in reg_breakdown %}
+          <tr><td class="text-capitalize">{{ row.verification_status }}</td><td class="text-end fw-bold">{{ row.total }}</td></tr>
+        {% empty %}
+          <tr><td class="text-muted">No registrations in range.</td></tr>
+        {% endfor %}
+      </table>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="sa-card h-100">
+      <h2 class="h6 fw-bold">Predictions by Disease ({{ total_preds_range }})</h2>
+      <table class="table table-sm mb-0">
+        {% for row in disease_breakdown %}
+          <tr><td>{{ row.plant_type }}</td><td class="text-end fw-bold">{{ row.total }}</td></tr>
+        {% empty %}
+          <tr><td class="text-muted">No predictions in range.</td></tr>
+        {% endfor %}
+      </table>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="sa-card h-100">
+      <h2 class="h6 fw-bold">Feedback Status ({{ total_fb_range }})</h2>
+      <table class="table table-sm mb-0">
+        {% for row in fb_breakdown %}
+          <tr><td class="text-capitalize">{{ row.status }}</td><td class="text-end fw-bold">{{ row.total }}</td></tr>
+        {% empty %}
+          <tr><td class="text-muted">No feedback in range.</td></tr>
+        {% endfor %}
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

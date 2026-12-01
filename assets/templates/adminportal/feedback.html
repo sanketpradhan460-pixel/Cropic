@@ -1,0 +1,62 @@
+{% extends "adminportal/base_admin.html" %}
+{% block title %}Feedback &amp; Support — CropSathi Admin{% endblock %}
+{% block breadcrumb %}Admin Portal / Feedback{% endblock %}
+{% block page_title %}Farmer Feedback &amp; Support Queue{% endblock %}
+
+{% block content %}
+<div class="d-flex gap-2 mb-3">
+  <a href="?status=all" class="btn btn-sm {% if status_filter == 'all' %}btn-dark{% else %}btn-outline-secondary{% endif %}">All</a>
+  <a href="?status=new" class="btn btn-sm {% if status_filter == 'new' %}btn-primary{% else %}btn-outline-secondary{% endif %}">New</a>
+  <a href="?status=in_progress" class="btn btn-sm {% if status_filter == 'in_progress' %}btn-warning{% else %}btn-outline-secondary{% endif %}">In Progress</a>
+  <a href="?status=resolved" class="btn btn-sm {% if status_filter == 'resolved' %}btn-success{% else %}btn-outline-secondary{% endif %}">Resolved</a>
+</div>
+
+<div class="sa-card">
+  {% for fb in feedback_items %}
+    <div class="border rounded-3 p-3 mb-3">
+      <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
+        <div>
+          <div class="fw-bold">{{ fb.subject }} <span class="badge text-bg-light border ms-1">{{ fb.rating }}/5</span></div>
+          <small class="text-muted">
+            {{ fb.user_name }} ({{ fb.user_email }}) · {{ fb.created_at|date:"d M Y, H:i" }}
+            {% if fb.handled_by %} · Last handled by {{ fb.handled_by.username }}{% endif %}
+          </small>
+        </div>
+        <span class="status-badge st-{{ fb.status }}">{{ fb.get_status_display }}</span>
+      </div>
+      <p class="mb-2">{{ fb.additional_comments }}</p>
+      <form method="post" action="{% url 'adminportal:feedback' %}" class="row g-2 align-items-center">
+        {% csrf_token %}
+        <input type="hidden" name="feedback_id" value="{{ fb.pk }}">
+        <div class="col-md-3">
+          <select name="status" class="form-select form-select-sm">
+            <option value="new" {% if fb.status == 'new' %}selected{% endif %}>New</option>
+            <option value="in_progress" {% if fb.status == 'in_progress' %}selected{% endif %}>In Progress</option>
+            <option value="resolved" {% if fb.status == 'resolved' %}selected{% endif %}>Resolved</option>
+          </select>
+        </div>
+        <div class="col-md-7">
+          <input type="text" name="admin_notes" class="form-control form-control-sm" value="{{ fb.admin_notes }}" placeholder="Internal admin notes...">
+        </div>
+        <div class="col-md-2">
+          <button type="submit" class="btn btn-sm btn-success w-100">Save</button>
+        </div>
+      </form>
+    </div>
+  {% empty %}
+    <p class="text-muted text-center py-4 mb-0">No feedback messages match this filter.</p>
+  {% endfor %}
+
+  {% if feedback_items.has_other_pages %}
+    <nav class="mt-3 d-flex justify-content-center gap-2">
+      {% if feedback_items.has_previous %}
+        <a class="btn btn-sm btn-outline-secondary" href="?status={{ status_filter }}&page={{ feedback_items.previous_page_number }}">Previous</a>
+      {% endif %}
+      <span class="align-self-center small text-muted">Page {{ feedback_items.number }} of {{ feedback_items.paginator.num_pages }}</span>
+      {% if feedback_items.has_next %}
+        <a class="btn btn-sm btn-outline-secondary" href="?status={{ status_filter }}&page={{ feedback_items.next_page_number }}">Next</a>
+      {% endif %}
+    </nav>
+  {% endif %}
+</div>
+{% endblock %}

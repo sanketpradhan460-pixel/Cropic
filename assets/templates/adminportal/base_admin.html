@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Admin Portal — CropSathi AI{% endblock %}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    :root{
+      --sidebar-bg:#0d281d;
+      --sidebar-hover:#173d2d;
+      --sidebar-active:#15803d;
+      --canvas:#f3f7f5;
+      --surface:#ffffff;
+      --ink:#14281d;
+      --muted:#5a6e63;
+      --border:#dce7e0;
+      --accent:#15803d;
+      --teal:#0891b2;
+    }
+    body{background:var(--canvas);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin:0}
+    .admin-shell{display:flex;min-height:100vh}
+    .sidebar{
+      width:256px;background:var(--sidebar-bg);color:#e6f4ec;flex-shrink:0;
+      display:flex;flex-direction:column;transition:transform .2s ease;z-index:1040
+    }
+    .sidebar.collapsed{width:72px}
+    .sidebar.collapsed .nav-label,.sidebar.collapsed .brand-sub,.sidebar.collapsed .badge-pill{display:none}
+    .sidebar-brand{padding:18px 20px;border-bottom:1px solid #ffffff1a;display:flex;align-items:center;justify-content:space-between}
+    .sidebar-brand a{color:#fff;text-decoration:none;font-weight:800;font-size:19px}
+    .sidebar-brand a b{color:#fde68a}
+    .sidebar-nav{padding:12px 10px;flex:1;overflow-y:auto}
+    .sidebar-nav a{
+      display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;
+      color:#cfe5d8;text-decoration:none;font-size:14px;font-weight:500;margin-bottom:4px
+    }
+    .sidebar-nav a:hover{background:var(--sidebar-hover);color:#fff}
+    .sidebar-nav a.active{background:var(--sidebar-active);color:#fff}
+    .badge-pill{margin-left:auto;background:#f59e0b;color:#111827;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px}
+    .main-col{flex:1;min-width:0;display:flex;flex-direction:column}
+    .topbar{
+      background:var(--surface);border-bottom:1px solid var(--border);padding:12px 22px;
+      display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:1020
+    }
+    .content-area{padding:22px;max-width:1400px;width:100%}
+    .sa-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px;box-shadow:0 1px 4px #00000008}
+    .kpi-card{background:var(--surface);border:1px solid var(--border);border-top:3px solid var(--kpi-c,var(--accent));border-radius:14px;padding:16px}
+    .kpi-val{font-size:28px;font-weight:800;line-height:1.1;margin:6px 0 2px}
+    .kpi-label{font-size:13px;color:var(--muted);font-weight:600}
+    .status-badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600}
+    .st-pending,.st-in_progress,.st-draft{background:#fef3c7;color:#92400e}
+    .st-approved,.st-published,.st-resolved,.st-completed{background:#dcfce7;color:#166534}
+    .st-rejected,.st-suspended,.st-archived,.st-unavailable{background:#fee2e2;color:#991b1b}
+    .st-new{background:#e0f2fe;color:#075985}
+    .table-wrap{overflow-x:auto}
+    .table th{font-size:12px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);background:#f8fbf9}
+    @media(max-width:991px){
+      .sidebar{position:fixed;top:0;bottom:0;left:0;transform:translateX(-100%)}
+      .sidebar.mobile-open{transform:translateX(0)}
+      .sidebar-backdrop{display:none;position:fixed;inset:0;background:#0006;z-index:1035}
+      .sidebar-backdrop.on{display:block}
+    }
+  </style>
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+<div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+<div class="admin-shell">
+  <aside class="sidebar" id="adminSidebar">
+    <div class="sidebar-brand">
+      <div>
+        <a href="{% url 'adminportal:dashboard' %}">Crop<b>Sathi</b></a>
+        <div class="brand-sub" style="font-size:11px;color:#9cc2ad">Admin Portal</div>
+      </div>
+      <button type="button" class="btn btn-sm btn-outline-light d-none d-lg-inline-block" id="collapseBtn" title="Toggle sidebar">⇄</button>
+    </div>
+    <nav class="sidebar-nav">
+      <a href="{% url 'adminportal:dashboard' %}" class="{% if active_nav == 'dashboard' %}active{% endif %}">
+        <span>📊</span><span class="nav-label">Overview</span>
+      </a>
+      {% if can_verify %}
+      <a href="{% url 'adminportal:registrations' %}" class="{% if active_nav == 'registrations' %}active{% endif %}">
+        <span>🪪</span><span class="nav-label">Registrations</span>
+        {% if pending_badge_count %}<span class="badge-pill">{{ pending_badge_count }}</span>{% endif %}
+      </a>
+      {% endif %}
+      {% if can_verify or can_reports %}
+      <a href="{% url 'adminportal:farmers' %}" class="{% if active_nav == 'farmers' %}active{% endif %}">
+        <span>👨‍🌾</span><span class="nav-label">Farmers</span>
+      </a>
+      {% endif %}
+      <a href="{% url 'adminportal:predictions' %}" class="{% if active_nav == 'predictions' %}active{% endif %}">
+        <span>🔬</span><span class="nav-label">Predictions</span>
+      </a>
+      {% if can_content %}
+      <a href="{% url 'adminportal:crops' %}" class="{% if active_nav == 'crops' %}active{% endif %}">
+        <span>🌾</span><span class="nav-label">Crops</span>
+      </a>
+      <a href="{% url 'adminportal:diseases' %}" class="{% if active_nav == 'diseases' %}active{% endif %}">
+        <span>🦠</span><span class="nav-label">Diseases KB</span>
+      </a>
+      {% endif %}
+      {% if can_content or can_verify %}
+      <a href="{% url 'adminportal:feedback' %}" class="{% if active_nav == 'feedback' %}active{% endif %}">
+        <span>💬</span><span class="nav-label">Feedback</span>
+        {% if new_feedback_count %}<span class="badge-pill">{{ new_feedback_count }}</span>{% endif %}
+      </a>
+      {% endif %}
+      {% if can_reports %}
+      <a href="{% url 'adminportal:reports' %}" class="{% if active_nav == 'reports' %}active{% endif %}">
+        <span>📈</span><span class="nav-label">Reports</span>
+      </a>
+      {% endif %}
+      <a href="{% url 'adminportal:activity' %}" class="{% if active_nav == 'activity' %}active{% endif %}">
+        <span>📜</span><span class="nav-label">Activity Log</span>
+      </a>
+      <a href="{% url 'adminportal:settings' %}" class="{% if active_nav == 'settings' %}active{% endif %}">
+        <span>⚙️</span><span class="nav-label">Settings</span>
+      </a>
+      <hr style="border-color:#ffffff22">
+      <a href="{% url 'index' %}">
+        <span>🌱</span><span class="nav-label">Farmer Site ↗</span>
+      </a>
+    </nav>
+  </aside>
+
+  <div class="main-col">
+    <header class="topbar">
+      <div class="d-flex align-items-center gap-3">
+        <button type="button" class="btn btn-sm btn-outline-secondary d-lg-none" id="mobileMenuBtn">☰</button>
+        <div>
+          <div style="font-size:12px;color:var(--muted)">{% block breadcrumb %}Admin Portal{% endblock %}</div>
+          <h1 class="h5 mb-0 fw-bold">{% block page_title %}Dashboard{% endblock %}</h1>
+        </div>
+      </div>
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        {% if pending_badge_count and can_verify %}
+          <a href="{% url 'adminportal:registrations' %}?status=pending" class="btn btn-sm btn-warning fw-semibold">
+            {{ pending_badge_count }} Pending Review
+          </a>
+        {% endif %}
+        <span class="badge text-bg-light border">
+          {{ request.user.username }} · {{ admin_roles|join:", "|default:"Staff" }}
+        </span>
+        <form method="post" action="{% url 'adminportal:logout' %}" class="m-0">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-sm btn-outline-danger">Sign out</button>
+        </form>
+      </div>
+    </header>
+
+    <main class="content-area">
+      {% if messages %}
+        {% for message in messages %}
+          <div class="alert alert-{% if message.tags == 'error' %}danger{% elif message.tags == 'warning' %}warning{% elif message.tags == 'success' %}success{% else %}info{% endif %} alert-dismissible fade show" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+          </div>
+        {% endfor %}
+      {% endif %}
+
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  (function(){
+    var sb = document.getElementById("adminSidebar");
+    var bd = document.getElementById("sidebarBackdrop");
+    var mb = document.getElementById("mobileMenuBtn");
+    var cb = document.getElementById("collapseBtn");
+    if(mb){
+      mb.onclick = function(){ sb.classList.toggle("mobile-open"); bd.classList.toggle("on"); };
+      bd.onclick = function(){ sb.classList.remove("mobile-open"); bd.classList.remove("on"); };
+    }
+    if(cb){
+      cb.onclick = function(){ sb.classList.toggle("collapsed"); };
+    }
+  })();
+</script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

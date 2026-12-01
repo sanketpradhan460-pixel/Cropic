@@ -1,0 +1,97 @@
+{% extends "adminportal/base_admin.html" %}
+{% block title %}Prediction Records — CropSathi Admin{% endblock %}
+{% block breadcrumb %}Admin Portal / Predictions{% endblock %}
+{% block page_title %}Crop Disease Prediction Records{% endblock %}
+
+{% block content %}
+<div class="sa-card mb-3">
+  <form method="get" class="row g-2 align-items-end">
+    <div class="col-md-4">
+      <label class="form-label small text-muted">Search</label>
+      <input type="text" name="q" class="form-control" value="{{ search }}" placeholder="Farmer name, code, or disease">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small text-muted">Crop</label>
+      <select name="crop" class="form-select">
+        <option value="">All crops</option>
+        {% for c in crops %}
+          <option value="{{ c.name }}" {% if crop_q|lower == c.name|lower %}selected{% endif %}>{{ c.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small text-muted">From</label>
+      <input type="date" name="from" class="form-control" value="{{ date_from }}">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small text-muted">To</label>
+      <input type="date" name="to" class="form-control" value="{{ date_to }}">
+    </div>
+    <div class="col-md-2 d-flex gap-2">
+      <button type="submit" class="btn btn-success flex-fill">Filter</button>
+      {% if can_export %}
+        <a href="{% url 'adminportal:export_predictions' %}?q={{ search|urlencode }}&crop={{ crop_q|urlencode }}&from={{ date_from }}&to={{ date_to }}" class="btn btn-outline-primary">CSV</a>
+      {% endif %}
+    </div>
+  </form>
+</div>
+
+<div class="sa-card">
+  <div class="table-wrap">
+    <table class="table align-middle mb-0">
+      <thead>
+        <tr><th>Image</th><th>Farmer</th><th>Crop</th><th>Predicted Disease</th><th>Confidence</th><th>Model</th><th>Timestamp</th></tr>
+      </thead>
+      <tbody>
+        {% for p in predictions %}
+          <tr>
+            <td>
+              {% if p.uploaded_image %}
+                <a href="{{ p.uploaded_image.url }}" target="_blank" rel="noopener">
+                  <img src="{{ p.uploaded_image.url }}" alt="Leaf" style="width:52px;height:52px;object-fit:cover;border-radius:8px;border:1px solid var(--border)">
+                </a>
+              {% else %}
+                <span class="text-muted small">None</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if p.farmer_profile %}
+                <a href="{% url 'adminportal:farmer_detail' p.farmer_profile.pk %}" class="fw-semibold text-decoration-none">{{ p.farmer_profile.full_name }}</a>
+                <div class="small text-muted">{{ p.farmer_profile.farmer_code }}</div>
+              {% elif p.user %}
+                {{ p.user.user_name }}
+              {% else %}
+                Legacy
+              {% endif %}
+            </td>
+            <td>{{ p.crop_label|default:p.plant_type }}</td>
+            <td><strong>{{ p.predicted_disease|default:p.plant_type }}</strong></td>
+            <td>
+              {% if p.confidence is not None %}
+                <span class="status-badge st-completed">{% widthratio p.confidence 1 100 %}%</span>
+              {% else %}
+                <span class="status-badge st-{{ p.inference_status }}">{{ p.inference_status }}</span>
+              {% endif %}
+            </td>
+            <td><small class="text-muted">{{ p.model_version|default:"legacy" }}</small></td>
+            <td><small>{{ p.timestamp|date:"d M Y, H:i" }}</small></td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="7" class="text-center text-muted py-4">No prediction records found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if predictions.has_other_pages %}
+    <nav class="mt-3 d-flex justify-content-center gap-2">
+      {% if predictions.has_previous %}
+        <a class="btn btn-sm btn-outline-secondary" href="?q={{ search|urlencode }}&crop={{ crop_q|urlencode }}&from={{ date_from }}&to={{ date_to }}&page={{ predictions.previous_page_number }}">Previous</a>
+      {% endif %}
+      <span class="align-self-center small text-muted">Page {{ predictions.number }} of {{ predictions.paginator.num_pages }}</span>
+      {% if predictions.has_next %}
+        <a class="btn btn-sm btn-outline-secondary" href="?q={{ search|urlencode }}&crop={{ crop_q|urlencode }}&from={{ date_from }}&to={{ date_to }}&page={{ predictions.next_page_number }}">Next</a>
+      {% endif %}
+    </nav>
+  {% endif %}
+</div>
+{% endblock %}

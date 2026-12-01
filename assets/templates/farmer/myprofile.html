@@ -1,0 +1,101 @@
+{% extends "farmer/base_cropsathi.html" %}
+{% block title %}My Profile — CropSathi AI{% endblock %}
+
+{% block content %}
+<section style="max-width:740px;margin:0 auto">
+  <div class="card dash" style="margin-bottom:20px">
+    <div class="av">
+      {% if farmer.profile_photo %}
+        <img src="{{ farmer.profile_photo.url }}" alt="{{ farmer.full_name }}">
+      {% else %}
+        {{ farmer.full_name|slice:":1"|upper }}
+      {% endif %}
+    </div>
+    <div class="info">
+      <b style="font-size:21px">{{ farmer.full_name }}</b>
+      <div>🆔 Farmer ID: <b>{{ farmer.farmer_code }}</b> · <span class="pill g">Approved</span></div>
+      <div>📍 {{ farmer.district }}{% if farmer.state %}, {{ farmer.state }}{% endif %} · {{ pred_count }} prediction(s)</div>
+    </div>
+    <div class="row">
+      <a class="btn" href="{% url 'detect_disease' %}">🔬 Detect Disease</a>
+      <a class="btn o" href="{% url 'my_predictions' %}">📋 Predictions</a>
+    </div>
+  </div>
+
+  <h2>Update Farmer Profile</h2>
+  <p class="sub">Keep your contact, crop, and language preferences current.</p>
+
+  <div class="card cc">
+    <form method="post" action="{% url 'profile' %}" enctype="multipart/form-data">
+      {% csrf_token %}
+      <div class="diag">
+        <div>
+          <label for="full_name">Full Name *</label>
+          <input type="text" id="full_name" name="full_name" class="form-field" required value="{{ farmer.full_name }}">
+        </div>
+        <div>
+          <label for="phone">Mobile Number (10 digits) *</label>
+          <input type="tel" id="phone" name="phone" class="form-field" maxlength="10" required value="{{ farmer.phone }}">
+        </div>
+      </div>
+
+      <div class="diag">
+        <div>
+          <label for="district">District *</label>
+          <input type="text" id="district" name="district" class="form-field" required value="{{ farmer.district }}">
+        </div>
+        <div>
+          <label for="village">Village</label>
+          <input type="text" id="village" name="village" class="form-field" value="{{ farmer.village }}">
+        </div>
+      </div>
+
+      <div class="diag">
+        <div>
+          <label for="state">State</label>
+          <input type="text" id="state" name="state" class="form-field" value="{{ farmer.state }}">
+        </div>
+        <div>
+          <label for="primary_crop">Main Crop</label>
+          <select id="primary_crop" name="primary_crop" class="form-field">
+            {% for c in crops %}
+              <option value="{{ c.name|lower }}" {% if farmer.primary_crop|lower == c.name|lower %}selected{% endif %}>{{ c.name }}</option>
+            {% endfor %}
+            <option value="other" {% if farmer.primary_crop|lower == 'other' %}selected{% endif %}>Other</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="diag">
+        <div>
+          <label for="preferred_language">Preferred Language</label>
+          <select id="preferred_language" name="preferred_language" class="form-field">
+            {% for code, label in farmer.LANGUAGE_CHOICES %}
+              <option value="{{ code }}" {% if farmer.preferred_language == code %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label for="id_type">ID Type &amp; Last 4 Digits</label>
+          <div class="row">
+            <select id="id_type" name="id_type" style="flex:1">
+              {% for code, label in farmer.ID_TYPE_CHOICES %}
+                <option value="{{ code }}" {% if farmer.id_type == code %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+            <input type="text" name="id_last4" maxlength="4" value="{{ farmer.id_last4 }}" placeholder="1234" style="width:90px">
+          </div>
+        </div>
+      </div>
+
+      <label for="profile_photo">Update Profile Photo</label>
+      <input type="file" id="profile_photo" name="profile_photo" accept="image/*" class="form-field">
+
+      <div class="row" style="margin-top:18px">
+        <button type="submit" class="btn">Save Changes</button>
+        <a class="btn o" href="{% url 'farmer_feedback' %}">Send Feedback / Support</a>
+      </div>
+    </form>
+  </div>
+</section>
+{% endblock %}

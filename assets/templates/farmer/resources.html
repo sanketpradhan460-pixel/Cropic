@@ -1,0 +1,64 @@
+{% extends "farmer/base_cropsathi.html" %}
+{% block title %}Agricultural Resources — CropSathi AI{% endblock %}
+
+{% block content %}
+<section id="about">
+  <h2>Agricultural Resources &amp; Market Portals</h2>
+  <p class="sub">Official mandi price portals, government schemes, helpline numbers, and published disease guidance.</p>
+
+  <div class="grid cc" style="margin-bottom:24px">
+    <div class="card">
+      <b>Agmarknet — Official Mandi Rates</b>
+      <p class="sub">Daily wholesale arrivals and commodity prices across India's regulated mandis.</p>
+      <a class="btn" href="https://agmarknet.gov.in" target="_blank" rel="noopener noreferrer">Open Agmarknet ↗</a>
+    </div>
+    <div class="card">
+      <b>e-NAM — National Agriculture Market</b>
+      <p class="sub">Pan-India electronic trading portal connecting APMC mandis for transparent price discovery.</p>
+      <a class="btn" href="https://enam.gov.in" target="_blank" rel="noopener noreferrer">Open e-NAM ↗</a>
+    </div>
+    <div class="card" id="support">
+      <b>Kisan Call Centre &amp; Support</b>
+      <p class="sub">Toll-free agricultural helpline: <b>1800-180-1551</b>. PMFBY crop loss reporting: <b>14447</b> (within 72 hours).</p>
+      <a class="btn o" href="tel:18001801551">📞 Call 1800-180-1551</a>
+    </div>
+  </div>
+
+  <h2>Published Disease Knowledge Base</h2>
+  <p class="sub">Reviewed crop disease symptoms, prevention, and care guidance published by CropSathi Content Admins.</p>
+
+  <form method="get" class="row" style="margin-bottom:16px">
+    <select name="crop">
+      <option value="">All crops</option>
+      {% for c in crops %}
+        <option value="{{ c.slug }}" {% if selected_crop == c.slug %}selected{% endif %}>{{ c.name }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn o sm">Filter</button>
+    {% if selected_crop %}
+      <a href="{% url 'resources' %}" class="btn o sm">Clear</a>
+    {% endif %}
+  </form>
+
+  <div class="grid cc">
+    {% for d in published_diseases %}
+      <div class="card">
+        <div class="row" style="justify-content:space-between">
+          <b>{{ d.name }}</b>
+          <span class="pill g">{{ d.crop.name }}</span>
+        </div>
+        <p style="font-size:14px"><b>Symptoms:</b> {{ d.symptoms }}</p>
+        <p style="font-size:14px"><b>Guidance:</b> {{ d.treatment_guidance }}</p>
+        {% if d.prevention %}
+          <p style="font-size:14px"><b>Prevention:</b> {{ d.prevention }}</p>
+        {% endif %}
+        {% if d.reviewed_by_professional %}
+          <small style="color:var(--mu)">Reviewed by: {{ d.reviewed_by_professional }}</small>
+        {% endif %}
+      </div>
+    {% empty %}
+      <div class="card"><p class="sub" style="margin:0">No published disease entries match this filter.</p></div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

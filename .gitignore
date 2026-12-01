@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Virtual Environment
+myenv/
+venv/
+.venv/
+.env
+*.log
+staticfiles/
+
+# Database
+db.sqlite3
+
+# Uploaded Images
+media/images/crop_predictions/
+media/images/user/
+
+# Dataset & Model Backups
+dataset/
+model_inception.backup.h5
+
+# VS Code
+.vscode/
+
+# OS files
+.DS_Store
+Thumbs.db

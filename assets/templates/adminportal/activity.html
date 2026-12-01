@@ -1,0 +1,58 @@
+{% extends "adminportal/base_admin.html" %}
+{% block title %}Audit Activity Log — CropSathi Admin{% endblock %}
+{% block breadcrumb %}Admin Portal / Activity Log{% endblock %}
+{% block page_title %}System Audit Trail{% endblock %}
+
+{% block content %}
+<div class="sa-card mb-3">
+  <form method="get" class="row g-2 align-items-center">
+    <div class="col-md-5">
+      <input type="text" name="q" class="form-control" value="{{ search }}" placeholder="Search actor, entity, or summary...">
+    </div>
+    <div class="col-md-4">
+      <select name="action" class="form-select">
+        <option value="">All actions</option>
+        {% for act in distinct_actions %}
+          <option value="{{ act }}" {% if action_filter == act %}selected{% endif %}>{{ act }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3 d-flex gap-2">
+      <button type="submit" class="btn btn-success flex-fill">Filter</button>
+      <a href="{% url 'adminportal:activity' %}" class="btn btn-outline-secondary">Reset</a>
+    </div>
+  </form>
+</div>
+
+<div class="sa-card">
+  <div class="table-wrap">
+    <table class="table table-sm align-middle mb-0">
+      <thead><tr><th>Timestamp</th><th>Actor</th><th>Action</th><th>Entity</th><th>Summary</th></tr></thead>
+      <tbody>
+        {% for log in logs %}
+          <tr>
+            <td><small>{{ log.created_at|date:"d M Y, H:i:s" }}</small></td>
+            <td><span class="fw-semibold">{{ log.actor_username }}</span></td>
+            <td><span class="badge text-bg-light border">{{ log.action }}</span></td>
+            <td><small>{{ log.entity_type }} {% if log.entity_id %}#{{ log.entity_id }}{% endif %}</small></td>
+            <td>{{ log.summary }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5" class="text-center text-muted py-4">No audit events recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if logs.has_other_pages %}
+    <nav class="mt-3 d-flex justify-content-center gap-2">
+      {% if logs.has_previous %}
+        <a class="btn btn-sm btn-outline-secondary" href="?action={{ action_filter }}&q={{ search|urlencode }}&page={{ logs.previous_page_number }}">Previous</a>
+      {% endif %}
+      <span class="align-self-center small text-muted">Page {{ logs.number }} of {{ logs.paginator.num_pages }}</span>
+      {% if logs.has_next %}
+        <a class="btn btn-sm btn-outline-secondary" href="?action={{ action_filter }}&q={{ search|urlencode }}&page={{ logs.next_page_number }}">Next</a>
+      {% endif %}
+    </nav>
+  {% endif %}
+</div>
+{% endblock %}

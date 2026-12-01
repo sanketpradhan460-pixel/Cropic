@@ -1,0 +1,104 @@
+{% extends "adminportal/base_admin.html" %}
+{% block title %}Admin Settings &amp; Roles — CropSathi Admin{% endblock %}
+{% block breadcrumb %}Admin Portal / Settings{% endblock %}
+{% block page_title %}Admin Profile, Roles &amp; Configuration{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-lg-5">
+    <div class="sa-card h-100">
+      <h2 class="h6 fw-bold mb-3">Your Admin Account</h2>
+      <p class="mb-1"><strong>Username:</strong> {{ request.user.username }}</p>
+      <p class="mb-1"><strong>Email:</strong> {{ request.user.email|default:"—" }}</p>
+      <p class="mb-3"><strong>Assigned Role(s):</strong> {{ admin_roles|join:", "|default:"Staff" }}</p>
+      <hr>
+      <h3 class="h6 fw-bold mb-2">Change Password</h3>
+      <form method="post" action="{% url 'adminportal:settings' %}">
+        {% csrf_token %}
+        <input type="hidden" name="form_type" value="password">
+        <div class="mb-2">
+          <label class="form-label small">Current Password</label>
+          <input type="password" name="current_password" class="form-control" required>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small">New Password</label>
+          <input type="password" name="new_password" class="form-control" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small">Confirm New Password</label>
+          <input type="password" name="confirm_password" class="form-control" required>
+        </div>
+        <button type="submit" class="btn btn-success btn-sm">Update Password</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="sa-card h-100">
+      <h2 class="h6 fw-bold mb-3">Role-Based Access Control (RBAC)</h2>
+      <div class="list-group mb-3">
+        {% for role, desc in role_descriptions.items %}
+          <div class="list-group-item">
+            <div class="fw-bold">{{ role }}</div>
+            <small class="text-muted">{{ desc }}</small>
+          </div>
+        {% endfor %}
+      </div>
+
+      {% if is_super_admin %}
+        <h3 class="h6 fw-bold mb-2">Create New Admin User</h3>
+        <form method="post" action="{% url 'adminportal:settings' %}" class="row g-2">
+          {% csrf_token %}
+          <input type="hidden" name="form_type" value="create_admin">
+          <div class="col-md-3"><input type="text" name="username" class="form-control form-control-sm" placeholder="Username" required></div>
+          <div class="col-md-3"><input type="email" name="email" class="form-control form-control-sm" placeholder="Email" required></div>
+          <div class="col-md-3"><input type="password" name="password" class="form-control form-control-sm" placeholder="Password (8+ chars)" required></div>
+          <div class="col-md-3">
+            <select name="role" class="form-select form-select-sm">
+              {% for r in role_choices %}
+                <option value="{{ r }}">{{ r }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-12 mt-2">
+            <button type="submit" class="btn btn-sm btn-primary">Create Admin Account</button>
+          </div>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% if is_super_admin %}
+  <div class="sa-card">
+    <h2 class="h6 fw-bold mb-3">Staff &amp; Admin Users</h2>
+    <div class="table-wrap">
+      <table class="table table-sm align-middle mb-0">
+        <thead><tr><th>Username</th><th>Email</th><th>Current Role</th><th>Assign Role</th></tr></thead>
+        <tbody>
+          {% for su in staff_users %}
+            <tr>
+              <td class="fw-semibold">{{ su.username }} {% if su.is_superuser %}<span class="badge text-bg-dark">Superuser</span>{% endif %}</td>
+              <td>{{ su.email|default:"—" }}</td>
+              <td>{% for g in su.groups.all %}<span class="badge text-bg-light border">{{ g.name }}</span>{% empty %}—{% endfor %}</td>
+              <td>
+                <form method="post" action="{% url 'adminportal:settings' %}" class="d-flex gap-2 align-items-center">
+                  {% csrf_token %}
+                  <input type="hidden" name="form_type" value="update_role">
+                  <input type="hidden" name="user_id" value="{{ su.pk }}">
+                  <select name="role" class="form-select form-select-sm" style="max-width:200px">
+                    {% for r in role_choices %}
+                      <option value="{{ r }}">{{ r }}</option>
+                    {% endfor %}
+                  </select>
+                  <button type="submit" class="btn btn-sm btn-outline-success">Save</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

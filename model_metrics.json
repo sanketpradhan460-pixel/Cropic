@@ -1,0 +1,222 @@
+{
+  "model_version": "InceptionV3-CropSathi-29c",
+  "backbone_source": "imagenet",
+  "num_classes": 29,
+  "classes": [
+    "Apple - Apple Scab",
+    "Apple - Black Rot",
+    "Apple - Cedar Apple Rust",
+    "Apple - Healthy",
+    "Bell Pepper - Bacterial Spot",
+    "Bell Pepper - Healthy",
+    "Cherry - Healthy",
+    "Cherry - Powdery Mildew",
+    "Corn (Maize) - Cercospora Leaf Spot",
+    "Corn (Maize) - Common Rust",
+    "Corn (Maize) - Healthy",
+    "Corn (Maize) - Northern Leaf Blight",
+    "Grape - Black Rot",
+    "Grape - Esca (Black Measles)",
+    "Grape - Healthy",
+    "Grape - Leaf Blight",
+    "Peach - Bacterial Spot",
+    "Peach - Healthy",
+    "Potato - Early Blight",
+    "Potato - Healthy",
+    "Potato - Late Blight",
+    "Strawberry - Healthy",
+    "Strawberry - Leaf Scorch",
+    "Tomato - Bacterial Spot",
+    "Tomato - Early Blight",
+    "Tomato - Healthy",
+    "Tomato - Late Blight",
+    "Tomato - Septoria Leaf Spot",
+    "Tomato - Yellow Leaf Curl Virus"
+  ],
+  "train_samples": 53693,
+  "val_samples": 12067,
+  "val_accuracy": 0.9743,
+  "val_top3_accuracy": 0.9984,
+  "val_loss": 0.0778,
+  "per_class": {
+    "Apple - Apple Scab": {
+      "precision": 0.9694,
+      "recall": 0.9801,
+      "f1": 0.9748,
+      "support": 453
+    },
+    "Apple - Black Rot": {
+      "precision": 0.9909,
+      "recall": 0.9776,
+      "f1": 0.9842,
+      "support": 447
+    },
+    "Apple - Cedar Apple Rust": {
+      "precision": 0.9659,
+      "recall": 1.0,
+      "f1": 0.9826,
+      "support": 396
+    },
+    "Apple - Healthy": {
+      "precision": 0.98,
+      "recall": 0.9778,
+      "f1": 0.9789,
+      "support": 451
+    },
+    "Bell Pepper - Bacterial Spot": {
+      "precision": 0.9724,
+      "recall": 0.9837,
+      "f1": 0.978,
+      "support": 430
+    },
+    "Bell Pepper - Healthy": {
+      "precision": 0.9864,
+      "recall": 0.9732,
+      "f1": 0.9797,
+      "support": 447
+    },
+    "Cherry - Healthy": {
+      "precision": 0.9809,
+      "recall": 1.0,
+      "f1": 0.9903,
+      "support": 410
+    },
+    "Cherry - Powdery Mildew": {
+      "precision": 0.9973,
+      "recall": 0.9947,
+      "f1": 0.996,
+      "support": 378
+    },
+    "Corn (Maize) - Cercospora Leaf Spot": {
+      "precision": 0.9718,
+      "recall": 0.935,
+      "f1": 0.953,
+      "support": 369
+    },
+    "Corn (Maize) - Common Rust": {
+      "precision": 0.9977,
+      "recall": 0.993,
+      "f1": 0.9953,
+      "support": 429
+    },
+    "Corn (Maize) - Healthy": {
+      "precision": 0.9976,
+      "recall": 1.0,
+      "f1": 0.9988,
+      "support": 418
+    },
+    "Corn (Maize) - Northern Leaf Blight": {
+      "precision": 0.9461,
+      "recall": 0.9814,
+      "f1": 0.9634,
+      "support": 429
+    },
+    "Grape - Black Rot": {
+      "precision": 0.9673,
+      "recall": 0.9764,
+      "f1": 0.9718,
+      "support": 424
+    },
+    "Grape - Esca (Black Measles)": {
+      "precision": 0.9813,
+      "recall": 0.9722,
+      "f1": 0.9767,
+      "support": 432
+    },
+    "Grape - Healthy": {
+      "precision": 0.9948,
+      "recall": 1.0,
+      "f1": 0.9974,
+      "support": 380
+    },
+    "Grape - Leaf Blight": {
+      "precision": 0.9974,
+      "recall": 0.9948,
+      "f1": 0.9961,
+      "support": 387
+    },
+    "Peach - Bacterial Spot": {
+      "precision": 0.9926,
+      "recall": 0.9709,
+      "f1": 0.9816,
+      "support": 413
+    },
+    "Peach - Healthy": {
+      "precision": 0.9848,
+      "recall": 1.0,
+      "f1": 0.9923,
+      "support": 388
+    },
+    "Potato - Early Blight": {
+      "precision": 0.9864,
+      "recall": 0.9954,
+      "f1": 0.9909,
+      "support": 436
+    },
+    "Potato - Healthy": {
+      "precision": 0.9876,
+      "recall": 0.9683,
+      "f1": 0.9778,
+      "support": 410
+    },
+    "Potato - Late Blight": {
+      "precision": 0.919,
+      "recall": 0.9885,
+      "f1": 0.9525,
+      "support": 436
+    },
+    "Strawberry - Healthy": {
+      "precision": 1.0,
+      "recall": 0.9976,
+      "f1": 0.9988,
+      "support": 410
+    },
+    "Strawberry - Leaf Scorch": {
+      "precision": 0.9975,
+      "recall": 0.995,
+      "f1": 0.9962,
+      "support": 399
+    },
+    "Tomato - Bacterial Spot": {
+      "precision": 0.9643,
+      "recall": 0.9188,
+      "f1": 0.941,
+      "support": 382
+    },
+    "Tomato - Early Blight": {
+      "precision": 0.9126,
+      "recall": 0.9421,
+      "f1": 0.9271,
+      "support": 432
+    },
+    "Tomato - Healthy": {
+      "precision": 0.9724,
+      "recall": 0.9792,
+      "f1": 0.9758,
+      "support": 432
+    },
+    "Tomato - Late Blight": {
+      "precision": 0.9534,
+      "recall": 0.8365,
+      "f1": 0.8912,
+      "support": 416
+    },
+    "Tomato - Septoria Leaf Spot": {
+      "precision": 0.9282,
+      "recall": 0.9235,
+      "f1": 0.9258,
+      "support": 392
+    },
+    "Tomato - Yellow Leaf Curl Virus": {
+      "precision": 0.9712,
+      "recall": 0.9932,
+      "f1": 0.9821,
+      "support": 441
+    }
+  },
+  "test_samples": 1358,
+  "test_loss": 0.0546,
+  "test_accuracy": 0.9794,
+  "test_top3_accuracy": 0.9985,
+  "trained_at": "2026-12-01T18:12:23.709366+00:00"
+}

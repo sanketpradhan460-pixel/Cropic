@@ -1,0 +1,38 @@
+{% extends "farmer/base_cropsathi.html" %}
+{% block title %}Farmer Login — CropSathi AI{% endblock %}
+
+{% block content %}
+<section style="max-width:460px;margin:0 auto">
+  <h2>Farmer Sign In</h2>
+  <p class="sub">Sign in with your registered email or Farmer ID (CS-XXXXXX). Approved accounts only.</p>
+
+  {% if status_banner == 'pending' %}
+    <div class="alert"><strong>Verification Pending:</strong> Your account is awaiting administrator review.</div>
+  {% elif status_banner == 'rejected' %}
+    <div class="alert err-box"><strong>Application Rejected:</strong> This registration was not approved.</div>
+  {% elif status_banner == 'suspended' %}
+    <div class="alert err-box"><strong>Account Suspended:</strong> Please contact CropSathi support.</div>
+  {% endif %}
+
+  <div class="card cc">
+    <form method="post" action="{% url 'login' %}">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next|default:'/' }}">
+      <label for="email">Email or Farmer ID</label>
+      <input type="text" id="email" name="email" class="form-field" required value="{{ email|default:'' }}" placeholder="farmer@example.com or CS-XXXXXX">
+
+      <label for="password">Password</label>
+      <input type="password" id="password" name="password" class="form-field" required>
+
+      <div class="row" style="margin-top:18px">
+        <button type="submit" class="btn" style="flex:1">Sign In</button>
+      </div>
+    </form>
+    <hr style="border:0;border-top:1px solid var(--bd);margin:16px 0">
+    <div class="row" style="justify-content:space-between;font-size:14px">
+      <a href="{% url 'register' %}" style="color:var(--t)">New farmer? Register here</a>
+      <a href="{% url 'adminportal:login' %}" style="color:var(--mu)">Admin Portal →</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

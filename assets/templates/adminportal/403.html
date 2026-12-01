@@ -1,0 +1,16 @@
+{% extends "adminportal/base_admin.html" %}
+{% block title %}Access Denied — CropSathi Admin{% endblock %}
+{% block page_title %}Permission Required{% endblock %}
+
+{% block content %}
+<div class="sa-card" style="max-width:560px">
+  <h2 class="h5 text-danger fw-bold">403 — Insufficient Admin Role</h2>
+  <p class="text-muted mb-3">
+    Your account does not have the required role to access this section.
+    {% if required_roles %}
+      Required role(s): <strong>{{ required_roles|join:", " }}</strong>.
+    {% endif %}
+  </p>
+  <a href="{% url 'adminportal:dashboard' %}" class="btn btn-success btn-sm">Return to Admin Dashboard</a>
+</div>
+{% endblock %}

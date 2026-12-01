@@ -1,0 +1,74 @@
+{% extends "farmer/base_cropsathi.html" %}
+{% block title %}My Prediction History — CropSathi AI{% endblock %}
+
+{% block content %}
+<section>
+  <div class="row" style="justify-content:space-between;margin-bottom:14px">
+    <div>
+      <h2>My Prediction History</h2>
+      <p class="sub" style="margin-bottom:0">Leaf diagnoses submitted under {{ farmer.full_name }} ({{ farmer.farmer_code }}).</p>
+    </div>
+    <a class="btn" href="{% url 'detect_disease' %}">+ New Leaf Diagnosis</a>
+  </div>
+
+  <form method="get" class="row" style="margin-bottom:16px">
+    <select name="crop">
+      <option value="">All crops</option>
+      {% for c in crops %}
+        <option value="{{ c.name }}" {% if crop_filter|lower == c.name|lower %}selected{% endif %}>{{ c.name }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn o sm">Filter</button>
+    {% if crop_filter %}
+      <a href="{% url 'my_predictions' %}" class="btn o sm">Reset</a>
+    {% endif %}
+  </form>
+
+  {% if predictions %}
+    <div class="grid cc">
+      {% for p in predictions %}
+        <div class="card">
+          {% if p.uploaded_image %}
+            <img src="{{ p.uploaded_image.url }}" alt="{{ p.plant_type }}" style="width:100%;height:170px;object-fit:cover;border-radius:10px;margin-bottom:10px">
+          {% endif %}
+          <div class="row" style="justify-content:space-between">
+            <b>{{ p.predicted_disease|default:p.plant_type }}</b>
+            {% if p.inference_status == 'completed' and p.confidence is not None %}
+              <span class="pill g">{% widthratio p.confidence 1 100 %}%</span>
+            {% elif p.inference_status == 'unavailable' %}
+              <span class="pill y">Unavailable</span>
+            {% else %}
+              <span class="pill">{{ p.inference_status }}</span>
+            {% endif %}
+          </div>
+          <div class="sub" style="margin:6px 0">
+            Crop: {{ p.crop_label|default:p.plant_type }}<br>
+            Date: {{ p.timestamp|date:"d M Y, H:i" }}
+          </div>
+          {% if p.pesticide_suggestions %}
+            <p style="font-size:14px;margin:8px 0 0">{{ p.pesticide_suggestions|truncatewords:28 }}</p>
+          {% elif p.recommendation_snapshot %}
+            <p style="font-size:14px;margin:8px 0 0;color:var(--mu)">{{ p.recommendation_snapshot|truncatewords:25 }}</p>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+
+    {% if predictions.has_other_pages %}
+      <div class="row" style="justify-content:center;margin-top:20px">
+        {% if predictions.has_previous %}
+          <a class="btn o sm" href="?page={{ predictions.previous_page_number }}{% if crop_filter %}&crop={{ crop_filter }}{% endif %}">← Previous</a>
+        {% endif %}
+        <span class="sub" style="margin:0">Page {{ predictions.number }} of {{ predictions.paginator.num_pages }}</span>
+        {% if predictions.has_next %}
+          <a class="btn o sm" href="?page={{ predictions.next_page_number }}{% if crop_filter %}&crop={{ crop_filter }}{% endif %}">Next →</a>
+        {% endif %}
+      </div>
+    {% endif %}
+  {% else %}
+    <div class="card">
+      <p class="sub" style="margin:0">No predictions recorded yet. Upload a crop leaf photo in <a href="{% url 'detect_disease' %}">Detect Disease</a>.</p>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

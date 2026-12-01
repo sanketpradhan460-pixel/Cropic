@@ -1,0 +1,643 @@
+{% extends "farmer/base_cropsathi.html" %}
+{% block title %}CropSathi AI — Farmer Crop Disease &amp; Advisory{% endblock %}
+
+{% block content %}
+<section id="dash" style="padding:14px 0 0">
+  <div class="card dash" id="dc">
+    {% if approved_profile %}
+      <div class="av">
+        {% if approved_profile.profile_photo %}
+          <img src="{{ approved_profile.profile_photo.url }}" alt="{{ approved_profile.full_name }}">
+        {% else %}
+          {{ approved_profile.full_name|slice:":1"|upper }}
+        {% endif %}
+      </div>
+      <div class="info">
+        <b style="font-size:20px">{{ approved_profile.full_name }}</b>
+        <div>📍 {{ approved_profile.district }}{% if approved_profile.village %}, {{ approved_profile.village }}{% endif %} · {{ approved_profile.primary_crop|title }}</div>
+        <div>
+          📞 <span id="mbMask">{{ approved_profile.masked_phone }}</span>
+          <a href="#" id="mbToggle" style="color:var(--t);font-size:13px;margin-left:4px" data-full="{{ approved_profile.phone }}" data-mask="{{ approved_profile.masked_phone }}">show</a>
+        </div>
+        <div>
+          🪪 {{ approved_profile.id_type }} XXXX XXXX {{ approved_profile.id_last4|default:"----" }}
+          <span class="pill g" data-i="vY">Verified</span>
+        </div>
+        <div>🆔 <span data-i="fid">Farmer ID</span>: <b>{{ approved_profile.farmer_code }}</b></div>
+      </div>
+      <div class="row" style="flex-direction:column;align-items:stretch">
+        <a class="btn" href="{% url 'detect_disease' %}">🔬 Detect Disease</a>
+        <a class="btn o" href="{% url 'my_predictions' %}">📋 My Predictions</a>
+        <a class="btn o" href="{% url 'profile' %}" data-i="dEd">Edit</a>
+        <form method="post" action="{% url 'log_out' %}" style="margin:0">
+          {% csrf_token %}
+          <button type="submit" class="btn r" style="width:100%">🚪 Logout</button>
+        </form>
+      </div>
+    {% else %}
+      <div class="av">👤</div>
+      <div class="info">
+        <b style="font-size:18px" data-i="dSet">Set up your farmer profile</b>
+        <div class="sub" style="margin:2px 0 0" data-i="dSub">Register for an approved Farmer ID to save leaf diagnoses, join village chat, and post market listings.</div>
+      </div>
+      <div class="row">
+        <a class="btn" href="{% url 'register' %}" data-i="dCr">Register</a>
+        <a class="btn o" href="{% url 'login' %}">Sign in</a>
+        <a class="btn o" href="{% url 'adminportal:login' %}">🛡️ Admin Login</a>
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="hero">
+    <h1><span data-i="h1a">Photograph the leaf.</span><br><span data-i="h1b" style="color:#fff">Know the disease.</span></h1>
+    <p data-i="hsub">Free crop disease help in Bengali, Hindi, Marathi, Kannada and English. Works cleanly on desktop and mobile.</p>
+    <div class="row">
+      <a class="btn w" href="#diagnose" data-i="cta">Start diagnosis</a>
+      {% if not approved_profile %}
+        <a class="btn o" style="background:#ffffff22;color:#fff;border-color:#ffffff55" href="{% url 'register' %}">Register as Farmer</a>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+<section id="diagnose">
+  <h2 data-i="dtT">Diagnose a leaf</h2>
+  <p class="sub" data-i="dtS">Choose the crop, add a photo, press Analyze.</p>
+  <div class="diag cc">
+    <div class="card">
+      <div class="row">
+        <select id="cropSelect">
+          {% for c in crops %}
+            <option value="{{ c.name }}" {% if approved_profile and approved_profile.primary_crop|lower == c.name|lower %}selected{% endif %}>{{ c.name }}</option>
+          {% empty %}
+            <option value="Rice">Rice</option>
+            <option value="Potato">Potato</option>
+            <option value="Tomato">Tomato</option>
+          {% endfor %}
+        </select>
+        {% if inference_status.inference_ready %}
+          <span class="pill g" id="engPill">Engine: Inception CNN (server)</span>
+        {% else %}
+          <span class="pill y" id="engPill">Prediction service unavailable</span>
+        {% endif %}
+      </div>
+      <p></p>
+      <label class="drop" for="leafFile">
+        <input type="file" id="leafFile" accept="image/*" capture="environment" hidden>
+        <span id="dropHint" data-i="dh">Tap to take or upload a leaf photo</span>
+        <img id="leafPreview" alt="Leaf preview" hidden>
+      </label>
+      <p class="row" style="margin-top:12px">
+        <button type="button" class="btn" id="btnAnalyze" data-i="go">Analyze</button>
+        {% if approved_profile %}
+          <a class="btn o sm" href="{% url 'detect_disease' %}">Full diagnosis page</a>
+        {% else %}
+          <a class="btn o sm" href="{% url 'login' %}">Sign in to save predictions</a>
+        {% endif %}
+      </p>
+      {% if not inference_status.inference_ready %}
+        <div class="alert" style="margin-top:8px">
+          <strong>ML Model Status:</strong> {{ inference_status.model_file_status }}
+          {% if not inference_status.tensorflow_installed %}
+            TensorFlow runtime is not installed in this Python environment.
+          {% endif %}
+        </div>
+      {% endif %}
+    </div>
+    <div class="card" id="diagOutput">
+      <span style="color:var(--mu)" data-i="res">Results appear here.</span>
+    </div>
+  </div>
+</section>
+
+<section id="mentor">
+  <h2 data-i="aiT">AI Mentor</h2>
+  <p class="sub" data-i="aiS">Ask about disease, fertiliser, schemes or prices.</p>
+  <div class="wa one">
+    <div class="pane r">
+      <div class="ph">
+        <div class="av s">🤖</div>
+        <div>CropSathi AI<small data-i="aiOn">Crop mentor · always available</small></div>
+      </div>
+      <div class="ms" id="aiMessages">
+        <div class="b">
+          <span class="n" style="color:#d946ef">🤖 CropSathi AI</span>
+          <span style="white-space:pre-wrap" data-i="mHi">Namaste! I am your crop mentor. Tell me what you see on the plant.</span>
+          <span class="tm"><a href="#" class="ai-speak" data-text="Namaste! I am your crop mentor. Tell me what you see on the plant.">🔊</a></span>
+        </div>
+        {% for msg in ai_history %}
+          <div class="b me">
+            <span style="white-space:pre-wrap">{{ msg.user_message }}</span>
+            <span class="tm">{{ msg.created_at|date:"H:i" }} ✓✓</span>
+          </div>
+          <div class="b">
+            <span class="n" style="color:#d946ef">🤖 CropSathi AI ({{ msg.source }})</span>
+            <span style="white-space:pre-wrap">{{ msg.bot_response }}</span>
+            <span class="tm"><a href="#" class="ai-speak" data-text="{{ msg.bot_response|escapejs }}">🔊</a> {{ msg.created_at|date:"H:i" }}</span>
+          </div>
+        {% endfor %}
+      </div>
+      <div class="chips" id="aiChips">
+        <button type="button" data-q="Leaves are turning yellow" data-i="sc1">Leaves are turning yellow</button>
+        <button type="button" data-q="Brown spots on leaves" data-i="sc2">Brown spots on leaves</button>
+        <button type="button" data-q="Insects eating the leaves" data-i="sc3">Insects eating the leaves</button>
+        <button type="button" data-q="Plant is wilting" data-i="sc4">Plant is wilting</button>
+        <button type="button" data-q="Which scheme can help me?" data-i="c2">Which scheme can help me?</button>
+      </div>
+      <div class="ib">
+        <input type="text" id="aiInput" placeholder="Type your question" data-ph="ask">
+        <button type="button" class="sd" id="aiSend" aria-label="Send">➤</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="community">
+  <h2 data-i="cT">Community</h2>
+  <p class="sub" data-i="cS">Chat with farmers near you. Add a farmer using their Farmer ID.</p>
+  <div class="wa" id="waBox">
+    <div class="pane l">
+      <div class="ph">
+        <div class="av s">{% if approved_profile %}{{ approved_profile.full_name|slice:":1"|upper }}{% else %}👤{% endif %}</div>
+        <div>
+          {% if approved_profile %}
+            {{ approved_profile.full_name }}<small>{{ approved_profile.farmer_code }} · {{ approved_profile.district }}</small>
+          {% else %}
+            CropSathi Community<small>Sign in required</small>
+          {% endif %}
+        </div>
+      </div>
+      <div class="row" style="padding:8px">
+        <input type="text" id="commAddInput" placeholder="Add by Farmer ID (CS-XXXXXX)" data-ph="cAdd" style="flex:1;min-width:0" {% if not approved_profile %}disabled{% endif %}>
+        <button type="button" class="btn sm" id="commAddBtn" {% if not approved_profile %}disabled{% endif %}>+</button>
+      </div>
+      <div class="err" id="commErr" style="padding:0 10px"></div>
+      <div class="cl" id="commList">
+        {% if not approved_profile %}
+          <div class="sec" data-i="cJn">Sign in with an approved farmer account to join community chat.</div>
+        {% else %}
+          <div class="sec">Loading chats...</div>
+        {% endif %}
+      </div>
+    </div>
+    <div class="pane r" id="commRight">
+      {% if not approved_profile %}
+        <div class="ms" style="display:flex;align-items:center;justify-content:center;text-align:center">
+          <div>
+            <p data-i="cJn">Sign in with an approved farmer account to join village &amp; nearby farmer chat.</p>
+            <div class="row" style="justify-content:center">
+              <a class="btn" href="{% url 'register' %}" data-i="dCr">Register</a>
+              <a class="btn o" href="{% url 'login' %}">Sign in</a>
+            </div>
+          </div>
+        </div>
+      {% else %}
+        <div class="ph">
+          <button type="button" class="back" id="commBack">←</button>
+          <div class="av s">👥</div>
+          <div><span id="commRoomTitle">Village Group</span><small id="commRoomSub">{{ approved_profile.district }}</small></div>
+        </div>
+        <div class="ms" id="commMsgs"></div>
+        <div class="ib">
+          <input type="text" id="commInput" placeholder="Type a message" data-ph="cMs">
+          <button type="button" class="sd" id="commSend">➤</button>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+  <p class="sub" style="margin-top:8px">
+    <span data-i="cStore">Data is saved in:</span>
+    <span class="pill g">Django SQLite / PostgreSQL Database</span>
+  </p>
+</section>
+
+<section id="schemes">
+  <h2 data-i="sT">Government schemes</h2>
+  <p class="sub" data-i="sS">Help for crop loss, income and natural farming. Press Open portal to register or get updates.</p>
+  <div class="grid cc">
+    {% for s in schemes %}
+      <div class="card">
+        <b>{{ s.name }}</b>
+        <p>{{ s.desc }}</p>
+        <a class="btn" href="{{ s.url }}" target="_blank" rel="noopener noreferrer"><span data-i="opn">Open portal</span> ↗</a>
+      </div>
+    {% endfor %}
+  </div>
+  <p class="sub" style="margin-top:12px" data-i="sN">Rules and amounts can change. Confirm on the official portal or at your KVK.</p>
+</section>
+
+<section id="market">
+  <h2 data-i="mkT">Prices &amp; Market</h2>
+  <p class="sub" data-i="mkS">Buy and sell crops, seed and bio fertiliser directly with farmers.</p>
+  <div class="tabs">
+    <button type="button" class="btn" id="tabBrowse" data-i="t1">Browse deals</button>
+    <button type="button" class="btn o" id="tabPost" data-i="t2">Post a listing</button>
+  </div>
+
+  <div id="paneBrowse">
+    <div class="chips" id="mktCats" style="background:none;padding:0 0 10px">
+      <button type="button" data-cat="all" style="background:var(--g);color:#fff">All</button>
+      <button type="button" data-cat="crop">🌾 Crop</button>
+      <button type="button" data-cat="seed">🌱 Seed</button>
+      <button type="button" data-cat="bio">♻️ Bio fertiliser</button>
+      <button type="button" data-cat="chem">🧪 Chemical fertiliser</button>
+      <button type="button" data-cat="other">📦 Other</button>
+    </div>
+    <div class="card" id="mktAverages">
+      <b data-i="mAvg">Average asking price</b>
+      <div class="row" id="mktAvgRow" style="margin-top:8px">
+        <span class="sub">Loading market averages...</span>
+      </div>
+    </div>
+    <div class="grid cc" id="mktGrid" style="margin-top:12px"></div>
+    <p class="sub" style="margin-top:12px" data-i="mEco">Prefer bio fertiliser, compost and neem products. They protect soil and water.</p>
+    <div class="row">
+      <b data-i="mOff">Official mandi rates:</b>
+      <a class="btn o" href="https://agmarknet.gov.in" target="_blank" rel="noopener noreferrer">Agmarknet ↗</a>
+      <a class="btn o" href="https://enam.gov.in" target="_blank" rel="noopener noreferrer">e-NAM ↗</a>
+    </div>
+  </div>
+
+  <div id="panePost" style="display:none">
+    <div class="card">
+      {% if approved_profile %}
+        <div class="row">
+          <select id="postCat">
+            <option value="crop">🌾 Crop</option>
+            <option value="seed">🌱 Seed</option>
+            <option value="bio">♻️ Bio fertiliser</option>
+            <option value="chem">🧪 Chemical fertiliser</option>
+            <option value="other">📦 Other</option>
+          </select>
+          <input type="text" id="postItem" maxlength="60" placeholder="Item (for example Potato)" style="flex:1;min-width:150px">
+        </div>
+        <div class="row" style="margin-top:10px">
+          <input type="number" id="postQty" step="0.01" placeholder="Quantity" style="width:130px">
+          <select id="postUnit"><option value="q">q</option><option value="kg">kg</option><option value="bag">bag</option><option value="L">L</option></select>
+          <input type="number" id="postPrice" step="0.01" placeholder="Price per unit (₹)" style="width:160px">
+        </div>
+        <div class="err" id="postErr" style="margin-top:6px"></div>
+        <button type="button" class="btn" id="btnPostListing" style="margin-top:8px">Post listing</button>
+      {% else %}
+        <p class="sub">Please sign in as an approved farmer to post deals.</p>
+        <a class="btn" href="{% url 'login' %}">Sign in</a>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+<section id="use">
+  <h2 data-i="uT">How to use</h2>
+  <p class="sub" data-i="uS">Six simple steps.</p>
+  <div class="steps cc">
+    <div class="card"><div class="no">1</div><div><b>Register &amp; get verified</b><br><span class="sub">Submit your farmer profile once; an admin verifies your application before full login access.</span></div></div>
+    <div class="card"><div class="no">2</div><div><b>Take a clear photo</b><br><span class="sub">Pick the crop. One leaf, daylight, close up, not blurry.</span></div></div>
+    <div class="card"><div class="no">3</div><div><b>Read the disease and guidance</b><br><span class="sub">View predicted class, confidence, symptoms, treatment steps, and prevention.</span></div></div>
+    <div class="card"><div class="no">4</div><div><b>Listen to the advice</b><br><span class="sub">Choose your language in Settings and press Listen on any mentor reply or result.</span></div></div>
+    <div class="card"><div class="no">5</div><div><b>Ask the mentor and your community</b><br><span class="sub">Describe symptoms to the AI mentor, or chat with approved farmers in your district.</span></div></div>
+    <div class="card"><div class="no">6</div><div><b>Use schemes and the market</b><br><span class="sub">Check Agmarknet &amp; e-NAM rates, explore schemes, and trade directly with nearby farmers.</span></div></div>
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function(){
+  function getCookie(name){
+    var m = document.cookie.match(new RegExp("(^| )" + name + "=([^;]+)"));
+    return m ? decodeURIComponent(m[2]) : "";
+  }
+  var csrf = getCookie("csrftoken");
+  var isApproved = {{ approved_profile|yesno:"true,false" }};
+
+  // Phone show/hide toggle
+  var mbToggle = document.getElementById("mbToggle");
+  if(mbToggle){
+    mbToggle.onclick = function(e){
+      e.preventDefault();
+      var shown = mbToggle.dataset.shown === "1";
+      mbToggle.dataset.shown = shown ? "0" : "1";
+      document.getElementById("mbMask").textContent = shown ? mbToggle.dataset.mask : mbToggle.dataset.full;
+      mbToggle.textContent = shown ? "show" : "hide";
+    };
+  }
+
+  // Multilingual dictionary (subset of UI keys)
+  var LANG_TEXT = {
+    en: {h1a:"Photograph the leaf.", h1b:"Know the disease.", cta:"Start diagnosis", dtT:"Diagnose a leaf", dtS:"Choose the crop, add a photo, press Analyze.", aiT:"AI Mentor", cT:"Community", sT:"Government schemes", mkT:"Prices & Market", uT:"How to use"},
+    bn: {h1a:"পাতার ছবি তুলুন।", h1b:"রোগ জানুন।", cta:"রোগ পরীক্ষা শুরু করুন", dtT:"পাতা পরীক্ষা করুন", dtS:"ফসল বাছুন, ছবি দিন, বিশ্লেষণ চাপুন।", aiT:"এআই পরামর্শদাতা", cT:"কমিউনিটি", sT:"সরকারি প্রকল্প", mkT:"বাজারদর", uT:"কীভাবে ব্যবহার করবেন"},
+    hi: {h1a:"पत्ती की फोटो लें।", h1b:"रोग पहचानें।", cta:"जांच शुरू करें", dtT:"पत्ती की जांच करें", dtS:"फसल चुनें, फोटो जोड़ें, जांच दबाएं।", aiT:"एआई सलाहकार", cT:"समुदाय", sT:"सरकारी योजनाएं", mkT:"बाजार भाव", uT:"कैसे उपयोग करें"},
+    mr: {h1a:"पानाचा फोटो काढा.", h1b:"रोग ओळखा.", cta:"तपासणी सुरू करा", dtT:"पानाची तपासणी करा", dtS:"पीक निवडा, फोटो जोडा, तपासा दाबा.", aiT:"एआय सल्लागार", cT:"समुदाय", sT:"सरकारी योजना", mkT:"बाजार", uT:"कसे वापरावे"},
+    kn: {h1a:"ಎಲೆಯ ಫೋಟೋ ತೆಗೆಯಿರಿ.", h1b:"ರೋಗ ಗುರುತಿಸಿ.", cta:"ಪತ್ತೆ ಪ್ರಾರಂಭಿಸಿ", dtT:"ಎಲೆಯನ್ನು ಪರೀಕ್ಷಿಸಿ", dtS:"ಬೆಳೆ ಆಯ್ಕೆ ಮಾಡಿ, ಫೋಟೋ ಸೇರಿಸಿ, ವಿಶ್ಲೇಷಿಸಿ ಒತ್ತಿ.", aiT:"ಎಐ ಸಲಹೆಗಾರ", cT:"ಸಮುದಾಯ", sT:"ಸರ್ಕಾರಿ ಯೋಜನೆಗಳು", mkT:"ಮಾರುಕಟ್ಟೆ", uT:"ಹೇಗೆ ಬಳಸುವುದು"}
+  };
+  var LANG_BCP = {en:"en-IN", bn:"bn-IN", hi:"hi-IN", mr:"mr-IN", kn:"kn-IN"};
+  window.csApplyLanguage = function(lang){
+    var dict = LANG_TEXT[lang] || LANG_TEXT.en;
+    document.documentElement.lang = lang;
+    Object.keys(dict).forEach(function(k){
+      document.querySelectorAll('[data-i="' + k + '"]').forEach(function(el){
+        el.textContent = dict[k];
+      });
+    });
+  };
+  window.csApplyLanguage(localStorage.getItem("cs_lang") || "en");
+
+  function speakText(txt){
+    if(!window.speechSynthesis || !txt) return;
+    speechSynthesis.cancel();
+    var u = new SpeechSynthesisUtterance(String(txt));
+    u.lang = LANG_BCP[localStorage.getItem("cs_lang") || "en"] || "en-IN";
+    speechSynthesis.speak(u);
+  }
+
+  // Leaf upload & server diagnose
+  var leafFile = document.getElementById("leafFile");
+  var leafPreview = document.getElementById("leafPreview");
+  var dropHint = document.getElementById("dropHint");
+  var diagOut = document.getElementById("diagOutput");
+
+  if(leafFile){
+    leafFile.onchange = function(){
+      var f = leafFile.files[0];
+      if(!f) return;
+      var r = new FileReader();
+      r.onload = function(){
+        leafPreview.src = r.result;
+        leafPreview.hidden = false;
+        dropHint.hidden = true;
+      };
+      r.readAsDataURL(f);
+    };
+  }
+
+  var btnAnalyze = document.getElementById("btnAnalyze");
+  if(btnAnalyze){
+    btnAnalyze.onclick = async function(){
+      if(!isApproved){
+        diagOut.innerHTML = '<div class="alert">Please <a href="/login/">sign in</a> with an approved farmer account to run and save diagnoses.</div>';
+        return;
+      }
+      var f = leafFile.files[0];
+      if(!f){
+        diagOut.innerHTML = '<div class="alert">Please select or capture a leaf photo first.</div>';
+        return;
+      }
+      btnAnalyze.disabled = true;
+      diagOut.innerHTML = '<span style="color:var(--mu)">Analyzing leaf image on server...</span>';
+      var fd = new FormData();
+      fd.append("image", f);
+      fd.append("crop", document.getElementById("cropSelect").value);
+      try {
+        var res = await fetch("/api/diagnose/", {
+          method: "POST",
+          headers: {"X-CSRFToken": csrf},
+          body: fd
+        });
+        var data = await res.json();
+        if(!res.ok || !data.available){
+          var warnHtml = (data.quality_warnings || []).map(function(w){ return '<div class="alert">' + w + '</div>'; }).join("");
+          diagOut.innerHTML = warnHtml + '<div class="alert err-box"><strong>Service Notice:</strong> ' + (data.error || "Prediction service unavailable.") + '</div>';
+          return;
+        }
+        var html = "";
+        (data.quality_warnings || []).forEach(function(w){ html += '<div class="alert">' + w + '</div>'; });
+        html += '<div class="row"><b style="font-size:21px">' + data.predicted_disease + '</b><span class="pill g">' + data.confidence_pct + '%</span></div>';
+        html += '<div class="bar" style="margin:8px 0"><i style="width:' + data.confidence_pct + '%"></i></div>';
+        if(data.symptoms){ html += '<p><b>🔍 Symptoms:</b> ' + data.symptoms + '</p>'; }
+        if(data.treatment){ html += '<p><b>💊 Guidance:</b> ' + data.treatment + '</p>'; }
+        if(data.prevention){ html += '<p><b>🛡️ Prevention:</b> ' + data.prevention + '</p>'; }
+        html += '<div class="row"><button type="button" class="btn sm" id="diagSpeak">🔊 Listen</button><a class="btn o sm" href="/my-predictions/">View history</a><a class="btn o sm" href="tel:18001801551">📞 Kisan Call Centre</a></div>';
+        diagOut.innerHTML = html;
+        var ds = document.getElementById("diagSpeak");
+        if(ds){ ds.onclick = function(){ speakText(data.predicted_disease + ". " + (data.treatment || "")); }; }
+      } catch(e){
+        diagOut.innerHTML = '<div class="alert err-box">Network error while contacting server.</div>';
+      } finally {
+        btnAnalyze.disabled = false;
+      }
+    };
+  }
+
+  // AI Mentor chat
+  var aiMessages = document.getElementById("aiMessages");
+  var aiInput = document.getElementById("aiInput");
+  var aiSend = document.getElementById("aiSend");
+
+  function appendAiBubble(text, isMe, meta){
+    var div = document.createElement("div");
+    div.className = "b" + (isMe ? " me" : "");
+    var now = new Date().toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
+    if(isMe){
+      div.innerHTML = '<span style="white-space:pre-wrap"></span><span class="tm">' + now + ' ✓✓</span>';
+      div.querySelector("span").textContent = text;
+    } else {
+      div.innerHTML = '<span class="n" style="color:#d946ef">🤖 CropSathi AI' + (meta ? ' · ' + meta : '') + '</span><span class="txt" style="white-space:pre-wrap"></span><span class="tm"><a href="#" class="ai-speak">🔊</a> ' + now + '</span>';
+      div.querySelector(".txt").textContent = text;
+      div.querySelector(".ai-speak").onclick = function(e){ e.preventDefault(); speakText(text); };
+    }
+    aiMessages.appendChild(div);
+    aiMessages.scrollTop = aiMessages.scrollHeight;
+  }
+
+  async function sendMentorQuery(q){
+    q = (q || "").trim();
+    if(!q) return;
+    appendAiBubble(q, true);
+    try {
+      var res = await fetch("/api/mentor/", {
+        method: "POST",
+        headers: {"Content-Type": "application/json", "X-CSRFToken": csrf},
+        body: JSON.stringify({message: q, language: localStorage.getItem("cs_lang") || "en"})
+      });
+      var data = await res.json();
+      appendAiBubble(data.reply || data.error || "Unable to respond right now.", false, data.source === "perplexity_ai" ? "Perplexity AI" : "Knowledge Base");
+    } catch(e){
+      appendAiBubble("Network error contacting AI Mentor.", false);
+    }
+  }
+  if(aiSend){
+    aiSend.onclick = function(){ var v = aiInput.value; aiInput.value = ""; sendMentorQuery(v); };
+    aiInput.onkeydown = function(e){ if(e.key === "Enter") aiSend.onclick(); };
+  }
+  document.querySelectorAll("#aiChips button").forEach(function(btn){
+    btn.onclick = function(){ sendMentorQuery(btn.dataset.q || btn.textContent); };
+  });
+  document.querySelectorAll(".ai-speak").forEach(function(a){
+    a.onclick = function(e){ e.preventDefault(); speakText(a.dataset.text || ""); };
+  });
+
+  // Community chat (approved farmers)
+  var currentRoom = null;
+  async function loadCommunity(room){
+    if(!isApproved) return;
+    var url = "/api/community/" + (room ? ("?room=" + encodeURIComponent(room)) : "");
+    var res = await fetch(url);
+    if(!res.ok) return;
+    var data = await res.json();
+    currentRoom = data.current_room;
+    var cl = document.getElementById("commList");
+    var html = '<div class="sec">Chats</div>';
+    html += '<div class="ci' + (currentRoom === data.default_room ? ' on' : '') + '" data-room="' + data.default_room + '" data-title="Village Group"><div class="av s">👥</div><div><b>Village Group</b><span>Your district</span></div></div>';
+    (data.dm_rooms || []).forEach(function(r){
+      html += '<div class="ci' + (currentRoom === r.room_id ? ' on' : '') + '" data-room="' + r.room_id + '" data-title="' + r.name + '"><div class="av s">' + r.name.charAt(0).toUpperCase() + '</div><div><b>' + r.name + '</b><span>' + r.sub + '</span></div></div>';
+    });
+    html += '<div class="sec">Nearby approved farmers (' + (data.nearby_farmers || []).length + ')</div>';
+    (data.nearby_farmers || []).forEach(function(f){
+      html += '<div class="ci" data-dm="' + f.farmer_code + '"><div class="av s">' + f.full_name.charAt(0).toUpperCase() + '</div><div><b>' + f.full_name + '</b><span>' + f.farmer_code + ' · ' + f.primary_crop + '</span></div></div>';
+    });
+    cl.innerHTML = html;
+
+    cl.querySelectorAll(".ci").forEach(function(el){
+      el.onclick = async function(){
+        if(el.dataset.dm){
+          var r2 = await fetch("/api/community/", {
+            method: "POST",
+            headers: {"Content-Type": "application/json", "X-CSRFToken": csrf},
+            body: JSON.stringify({action: "start_dm", farmer_code: el.dataset.dm})
+          });
+          var d2 = await r2.json();
+          if(r2.ok){
+            document.getElementById("commRoomTitle").textContent = d2.peer.full_name;
+            document.getElementById("commRoomSub").textContent = d2.peer.farmer_code;
+            document.getElementById("waBox").classList.add("open");
+            loadCommunity(d2.room_id);
+          }
+        } else {
+          document.getElementById("commRoomTitle").textContent = el.dataset.title || "Village Group";
+          document.getElementById("waBox").classList.add("open");
+          loadCommunity(el.dataset.room);
+        }
+      };
+    });
+
+    var msgsBox = document.getElementById("commMsgs");
+    if(!(data.messages || []).length){
+      msgsBox.innerHTML = '<div style="text-align:center;color:var(--mu);margin-top:20px">No messages yet. Say hello!</div>';
+    } else {
+      msgsBox.innerHTML = data.messages.map(function(m){
+        return '<div class="b' + (m.is_me ? ' me' : '') + '">' + (m.is_me ? '' : '<span class="n" style="color:var(--t)">' + m.sender_name + '</span>') + m.message + '<span class="tm">' + m.created_at + (m.is_me ? ' ✓✓' : '') + '</span></div>';
+      }).join("");
+      msgsBox.scrollTop = msgsBox.scrollHeight;
+    }
+  }
+  if(isApproved){
+    loadCommunity();
+    var commSend = document.getElementById("commSend");
+    var commInput = document.getElementById("commInput");
+    var commBack = document.getElementById("commBack");
+    if(commBack){ commBack.onclick = function(){ document.getElementById("waBox").classList.remove("open"); }; }
+    async function sendCommMsg(){
+      var txt = commInput.value.trim();
+      if(!txt) return;
+      commInput.value = "";
+      await fetch("/api/community/", {
+        method: "POST",
+        headers: {"Content-Type": "application/json", "X-CSRFToken": csrf},
+        body: JSON.stringify({action: "send", room_id: currentRoom, message: txt})
+      });
+      loadCommunity(currentRoom);
+    }
+    commSend.onclick = sendCommMsg;
+    commInput.onkeydown = function(e){ if(e.key === "Enter") sendCommMsg(); };
+    document.getElementById("commAddBtn").onclick = async function(){
+      var code = document.getElementById("commAddInput").value.trim().toUpperCase();
+      var errEl = document.getElementById("commErr");
+      errEl.textContent = "";
+      if(!code) return;
+      var r = await fetch("/api/community/", {
+        method: "POST",
+        headers: {"Content-Type": "application/json", "X-CSRFToken": csrf},
+        body: JSON.stringify({action: "start_dm", farmer_code: code})
+      });
+      var d = await r.json();
+      if(!r.ok){ errEl.textContent = d.error || "Farmer ID not found."; return; }
+      document.getElementById("commAddInput").value = "";
+      document.getElementById("commRoomTitle").textContent = d.peer.full_name;
+      document.getElementById("commRoomSub").textContent = d.peer.farmer_code;
+      loadCommunity(d.room_id);
+    };
+  }
+
+  // Market listings
+  var activeCat = "all";
+  async function loadMarket(){
+    var res = await fetch("/api/market/?category=" + encodeURIComponent(activeCat));
+    if(!res.ok) return;
+    var data = await res.json();
+    var avgRow = document.getElementById("mktAvgRow");
+    if(!(data.averages || []).length){
+      avgRow.innerHTML = '<span class="sub">No listings yet. Approved farmers can post the first deal.</span>';
+    } else {
+      avgRow.innerHTML = data.averages.map(function(a){
+        return '<span class="pill g">' + a.item_name + ' · ₹' + Math.round(a.avg_price) + '/' + a.unit + ' · ' + a.listing_count + '</span>';
+      }).join("");
+    }
+    var icons = {crop:"🌾", seed:"🌱", bio:"♻️", chem:"🧪", other:"📦"};
+    document.getElementById("mktGrid").innerHTML = (data.listings || []).map(function(x){
+      return '<div class="card">' +
+        '<div class="row" style="justify-content:space-between"><b>' + (icons[x.category] || "📦") + ' ' + x.item_name + '</b>' + (x.category === "bio" ? '<span class="pill g">♻️</span>' : '') + '</div>' +
+        '<div style="font-size:24px;font-weight:800;color:var(--g)">₹' + x.price + ' <small style="font-size:13px;color:var(--mu)">/ ' + x.unit + '</small></div>' +
+        '<div>' + x.quantity + ' ' + x.unit + '</div>' +
+        '<div class="sub" style="margin:4px 0">Seller: ' + x.seller_name + ' (' + x.seller_code + ') · ' + x.district + '</div>' +
+        (x.is_mine ? '<button type="button" class="btn r sm" data-del="' + x.id + '">Remove</button>' : '') +
+        '</div>';
+    }).join("");
+    document.querySelectorAll("#mktGrid [data-del]").forEach(function(btn){
+      btn.onclick = async function(){
+        await fetch("/api/market/?id=" + btn.dataset.del, {method:"DELETE", headers:{"X-CSRFToken": csrf}});
+        loadMarket();
+      };
+    });
+  }
+  loadMarket();
+
+  document.querySelectorAll("#mktCats button").forEach(function(btn){
+    btn.onclick = function(){
+      activeCat = btn.dataset.cat;
+      document.querySelectorAll("#mktCats button").forEach(function(b){ b.style.background = ""; b.style.color = ""; });
+      btn.style.background = "var(--g)"; btn.style.color = "#fff";
+      loadMarket();
+    };
+  });
+
+  var tabBrowse = document.getElementById("tabBrowse");
+  var tabPost = document.getElementById("tabPost");
+  tabBrowse.onclick = function(){
+    document.getElementById("paneBrowse").style.display = "";
+    document.getElementById("panePost").style.display = "none";
+    tabBrowse.className = "btn"; tabPost.className = "btn o";
+  };
+  tabPost.onclick = function(){
+    document.getElementById("panePost").style.display = "";
+    document.getElementById("paneBrowse").style.display = "none";
+    tabPost.className = "btn"; tabBrowse.className = "btn o";
+  };
+  var btnPostListing = document.getElementById("btnPostListing");
+  if(btnPostListing){
+    btnPostListing.onclick = async function(){
+      var errEl = document.getElementById("postErr");
+      errEl.textContent = "";
+      var payload = {
+        category: document.getElementById("postCat").value,
+        item_name: document.getElementById("postItem").value,
+        quantity: document.getElementById("postQty").value,
+        unit: document.getElementById("postUnit").value,
+        price: document.getElementById("postPrice").value
+      };
+      var res = await fetch("/api/market/", {
+        method: "POST",
+        headers: {"Content-Type": "application/json", "X-CSRFToken": csrf},
+        body: JSON.stringify(payload)
+      });
+      var d = await res.json();
+      if(!res.ok){ errEl.textContent = d.error || "Could not post listing."; return; }
+      document.getElementById("postItem").value = "";
+      document.getElementById("postQty").value = "";
+      document.getElementById("postPrice").value = "";
+      tabBrowse.click();
+      loadMarket();
+    };
+  }
+})();
+</script>
+{% endblock %}

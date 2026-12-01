@@ -1,0 +1,108 @@
+{% extends "farmer/base_cropsathi.html" %}
+{% block title %}Farmer Registration — CropSathi AI{% endblock %}
+
+{% block content %}
+<section style="max-width:660px;margin:0 auto">
+  <h2>Farmer Registration</h2>
+  <p class="sub">Create your CropSathi account. New registrations are reviewed and approved by an administrator before login is enabled.</p>
+
+  <div class="card cc">
+    <form method="post" action="{% url 'register' %}" enctype="multipart/form-data">
+      {% csrf_token %}
+      <div class="diag">
+        <div>
+          <label for="full_name">Full Name *</label>
+          <input type="text" id="full_name" name="full_name" class="form-field" required value="{{ form_data.full_name|default:'' }}" placeholder="e.g. Ramesh Mondal">
+        </div>
+        <div>
+          <label for="email">Email Address *</label>
+          <input type="email" id="email" name="email" class="form-field" required value="{{ form_data.email|default:'' }}" placeholder="farmer@example.com">
+        </div>
+      </div>
+
+      <div class="diag">
+        <div>
+          <label for="phone">Mobile Number (10 digits) *</label>
+          <input type="tel" id="phone" name="phone" class="form-field" maxlength="10" inputmode="numeric" required value="{{ form_data.phone|default:'' }}" placeholder="9876543210">
+        </div>
+        <div>
+          <label for="district">District *</label>
+          <input type="text" id="district" name="district" class="form-field" required value="{{ form_data.district|default:'' }}" placeholder="e.g. Jalpaiguri">
+        </div>
+      </div>
+
+      <div class="diag">
+        <div>
+          <label for="village">Village / Block</label>
+          <input type="text" id="village" name="village" class="form-field" value="{{ form_data.village|default:'' }}" placeholder="Optional">
+        </div>
+        <div>
+          <label for="state">State</label>
+          <input type="text" id="state" name="state" class="form-field" value="{{ form_data.state|default:'' }}" placeholder="e.g. West Bengal">
+        </div>
+      </div>
+
+      <div class="diag">
+        <div>
+          <label for="primary_crop">Main Crop</label>
+          <select id="primary_crop" name="primary_crop" class="form-field">
+            {% for c in crops %}
+              <option value="{{ c.name|lower }}" {% if form_data.primary_crop|default:'rice'|lower == c.name|lower %}selected{% endif %}>{{ c.name }}</option>
+            {% empty %}
+              <option value="rice">Rice</option>
+              <option value="potato">Potato</option>
+              <option value="tomato">Tomato</option>
+            {% endfor %}
+            <option value="other">Other</option>
+          </select>
+        </div>
+        <div>
+          <label for="preferred_language">Preferred Language</label>
+          <select id="preferred_language" name="preferred_language" class="form-field">
+            <option value="en">English</option>
+            <option value="bn">বাংলা (Bengali)</option>
+            <option value="hi">हिन्दी (Hindi)</option>
+            <option value="mr">मराठी (Marathi)</option>
+            <option value="kn">ಕನ್ನಡ (Kannada)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="diag">
+        <div>
+          <label for="id_type">Verification ID Type</label>
+          <select id="id_type" name="id_type" class="form-field">
+            <option value="Aadhaar">Aadhaar</option>
+            <option value="Voter ID">Voter ID</option>
+            <option value="Kisan ID">Kisan ID</option>
+          </select>
+        </div>
+        <div>
+          <label for="id_last4">Last 4 Digits of ID</label>
+          <input type="text" id="id_last4" name="id_last4" class="form-field" maxlength="4" inputmode="numeric" value="{{ form_data.id_last4|default:'' }}" placeholder="1234">
+          <small style="color:var(--mu)">Only the last 4 digits are stored for verification.</small>
+        </div>
+      </div>
+
+      <label for="profile_photo">Profile Photo (optional, max 5 MB)</label>
+      <input type="file" id="profile_photo" name="profile_photo" accept="image/*" class="form-field">
+
+      <div class="diag">
+        <div>
+          <label for="password">Password (min 8 chars) *</label>
+          <input type="password" id="password" name="password" class="form-field" required>
+        </div>
+        <div>
+          <label for="confirm_password">Confirm Password *</label>
+          <input type="password" id="confirm_password" name="confirm_password" class="form-field" required>
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:18px">
+        <button type="submit" class="btn">Submit for Verification</button>
+        <a href="{% url 'login' %}" class="btn o">Already approved? Sign in</a>
+      </div>
+    </form>
+  </div>
+</section>
+{% endblock %}

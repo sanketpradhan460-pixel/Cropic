@@ -1,0 +1,29 @@
+{% extends "farmer/base_cropsathi.html" %}
+{% block title %}Registration Pending Approval — CropSathi AI{% endblock %}
+
+{% block content %}
+<section style="max-width:600px;margin:0 auto">
+  <div class="card cc">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+      <h2 style="margin:0">Application Submitted</h2>
+      <span class="pill y">Pending Approval</span>
+    </div>
+    <p class="sub" style="margin-top:8px">
+      Thank you, <b>{{ profile.full_name }}</b>. Your farmer registration has been recorded and is waiting for administrator verification.
+    </p>
+    <div style="background:var(--bg);border:1px solid var(--bd);border-radius:12px;padding:14px;margin:14px 0">
+      <div><b>Farmer ID:</b> {{ profile.farmer_code }}</div>
+      <div><b>District:</b> {{ profile.district }}</div>
+      <div><b>Status:</b> {{ profile.get_verification_status_display }}</div>
+      <div><b>Submitted at:</b> {{ profile.submitted_at|date:"d M Y, H:i" }}</div>
+    </div>
+    <div class="alert">
+      You will be able to sign in and access leaf diagnosis, prediction history, and community chat once an administrator approves your application.
+    </div>
+    <div class="row" style="margin-top:16px">
+      <a class="btn" href="{% url 'index' %}">Back to CropSathi Home</a>
+      <a class="btn o" href="{% url 'login' %}">Go to Sign In</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

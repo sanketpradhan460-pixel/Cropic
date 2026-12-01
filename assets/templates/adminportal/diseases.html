@@ -1,0 +1,114 @@
+{% extends "adminportal/base_admin.html" %}
+{% block title %}Disease Knowledge Base — CropSathi Admin{% endblock %}
+{% block breadcrumb %}Admin Portal / Diseases KB{% endblock %}
+{% block page_title %}Disease Knowledge Base{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-4">
+    <div class="sa-card">
+      <h2 class="h6 fw-bold mb-3">{% if edit_disease %}Edit Disease: {{ edit_disease.name }}{% else %}Add Disease Entry{% endif %}</h2>
+      <form method="post" action="{% url 'adminportal:diseases' %}">
+        {% csrf_token %}
+        {% if edit_disease %}
+          <input type="hidden" name="disease_id" value="{{ edit_disease.pk }}">
+        {% endif %}
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Crop *</label>
+          <select name="crop_id" class="form-select" required>
+            {% for c in crops %}
+              <option value="{{ c.pk }}" {% if edit_disease and edit_disease.crop_id == c.pk %}selected{% endif %}>{{ c.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Disease Name *</label>
+          <input type="text" name="name" class="form-control" required value="{{ edit_disease.name|default:'' }}">
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Class / Code (optional)</label>
+          <input type="text" name="code" class="form-control" value="{{ edit_disease.code|default:'' }}" placeholder="e.g. brownspot">
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Symptoms *</label>
+          <textarea name="symptoms" class="form-control" rows="2" required>{{ edit_disease.symptoms|default:'' }}</textarea>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Care &amp; Treatment Guidance *</label>
+          <textarea name="treatment_guidance" class="form-control" rows="3" required>{{ edit_disease.treatment_guidance|default:'' }}</textarea>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Prevention Steps</label>
+          <textarea name="prevention" class="form-control" rows="2">{{ edit_disease.prevention|default:'' }}</textarea>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Publication Status</label>
+          <select name="publication_status" class="form-select">
+            <option value="draft" {% if edit_disease.publication_status == 'draft' %}selected{% endif %}>Draft (hidden from farmers)</option>
+            <option value="published" {% if edit_disease.publication_status == 'published' %}selected{% endif %}>Published (visible to farmers)</option>
+            <option value="archived" {% if edit_disease.publication_status == 'archived' %}selected{% endif %}>Archived</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Reviewed By (Agronomist / KVK)</label>
+          <input type="text" name="reviewed_by_professional" class="form-control" value="{{ edit_disease.reviewed_by_professional|default:'' }}" placeholder="Name or KVK office">
+        </div>
+        <div class="d-flex gap-2">
+          <button type="submit" class="btn btn-success flex-fill">{% if edit_disease %}Update Entry{% else %}Save Entry{% endif %}</button>
+          {% if edit_disease %}
+            <a href="{% url 'adminportal:diseases' %}" class="btn btn-outline-secondary">Cancel</a>
+          {% endif %}
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="d-flex gap-2 mb-3">
+      <a href="?status=all" class="btn btn-sm {% if status_filter == 'all' %}btn-dark{% else %}btn-outline-secondary{% endif %}">All</a>
+      <a href="?status=published" class="btn btn-sm {% if status_filter == 'published' %}btn-success{% else %}btn-outline-secondary{% endif %}">Published</a>
+      <a href="?status=draft" class="btn btn-sm {% if status_filter == 'draft' %}btn-warning{% else %}btn-outline-secondary{% endif %}">Drafts</a>
+      <a href="?status=archived" class="btn btn-sm {% if status_filter == 'archived' %}btn-danger{% else %}btn-outline-secondary{% endif %}">Archived</a>
+    </div>
+
+    <div class="sa-card">
+      <div class="table-wrap">
+        <table class="table align-middle mb-0">
+          <thead><tr><th>Disease</th><th>Crop</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody>
+            {% for d in diseases %}
+              <tr>
+                <td>
+                  <div class="fw-bold">{{ d.name }}</div>
+                  <small class="text-muted">{{ d.symptoms|truncatewords:16 }}</small>
+                </td>
+                <td>{{ d.crop.name }}</td>
+                <td><span class="status-badge st-{{ d.publication_status }}">{{ d.get_publication_status_display }}</span></td>
+                <td>
+                  <div class="d-flex gap-1 flex-wrap">
+                    <a href="?edit={{ d.pk }}" class="btn btn-sm btn-outline-primary">Edit</a>
+                    <form method="post" action="{% url 'adminportal:diseases' %}" class="m-0">
+                      {% csrf_token %}
+                      <input type="hidden" name="action" value="set_status">
+                      <input type="hidden" name="disease_id" value="{{ d.pk }}">
+                      {% if d.publication_status != 'published' %}
+                        <input type="hidden" name="publication_status" value="published">
+                        <button type="submit" class="btn btn-sm btn-success">Publish</button>
+                      {% else %}
+                        <input type="hidden" name="publication_status" value="draft">
+                        <button type="submit" class="btn btn-sm btn-outline-warning">Unpublish</button>
+                      {% endif %}
+                    </form>
+                  </div>
+                </td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="4" class="text-center text-muted py-4">No disease entries found.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
