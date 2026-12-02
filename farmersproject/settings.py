@@ -1,5 +1,6 @@
 from pathlib import Path
 import os
+import urllib.parse
 import uuid
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -124,7 +125,20 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "farmersproject.wsgi.application"
 
-if os.environ.get("DB_ENGINE") == "postgresql" or os.environ.get("PGDATABASE"):
+_db_url = os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL")
+if _db_url:
+    _parsed_db = urllib.parse.urlparse(_db_url)
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": _parsed_db.path.lstrip("/"),
+            "USER": urllib.parse.unquote(_parsed_db.username or ""),
+            "PASSWORD": urllib.parse.unquote(_parsed_db.password or ""),
+            "HOST": _parsed_db.hostname or "localhost",
+            "PORT": str(_parsed_db.port or 5432),
+        }
+    }
+elif os.environ.get("DB_ENGINE") == "postgresql" or os.environ.get("PGDATABASE"):
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.postgresql",

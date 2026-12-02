@@ -138,44 +138,51 @@
       <a href="/#schemes" data-i="nSch">Schemes</a>
       <a href="/#market" data-i="nPr">Prices</a>
       <a href="/#use" data-i="nUse">How to use</a>
-      <a href="{% url 'resources' %}">Resources</a>
+      <a href="{% url 'resources' %}" data-i="nRes">Resources</a>
       {% if user.is_authenticated and not user.is_staff %}
-        <a href="{% url 'my_predictions' %}">History</a>
-        <a href="{% url 'profile' %}">Profile</a>
+        <a href="{% url 'my_predictions' %}" data-i="nHist">History</a>
+        <a href="{% url 'profile' %}" data-i="nProf">Profile</a>
       {% endif %}
     </nav>
     <div class="hdr-actions">
+      <select id="hdrLangSel" class="hdr-btn" aria-label="Language" style="background:#0f2b1f;border-color:#ffffff45">
+        <option value="en">EN</option>
+        <option value="bn">বাংলা</option>
+        <option value="hi">हिन्दी</option>
+        <option value="mr">मराठी</option>
+        <option value="kn">ಕನ್ನಡ</option>
+      </select>
       {% if user.is_authenticated %}
         {% if user.is_staff or user.is_superuser %}
           <a href="{% url 'adminportal:dashboard' %}" class="hdr-btn admin">🛡️ Admin Portal</a>
           <form method="post" action="{% url 'adminportal:logout' %}" style="margin:0">
             {% csrf_token %}
-            <button type="submit" class="hdr-btn warn">Logout</button>
+            <button type="submit" class="hdr-btn warn" data-i="btnLogout">Logout</button>
           </form>
         {% else %}
           <form method="post" action="{% url 'log_out' %}" style="margin:0">
             {% csrf_token %}
-            <button type="submit" class="hdr-btn warn">Logout</button>
+            <button type="submit" class="hdr-btn warn" data-i="btnLogout">Logout</button>
           </form>
         {% endif %}
       {% else %}
-        <a href="{% url 'login' %}" class="hdr-btn">Login</a>
-        <a href="{% url 'register' %}" class="hdr-btn">Register</a>
-        <a href="{% url 'adminportal:login' %}" class="hdr-btn admin">🛡️ Admin Login</a>
+        <a href="{% url 'login' %}" class="hdr-btn" data-i="btnLogin">Login</a>
+        <a href="{% url 'register' %}" class="hdr-btn" data-i="btnReg">Register</a>
+        <a href="{% url 'adminportal:login' %}" class="hdr-btn admin" data-i="btnAdminLogin">🛡️ Admin Login</a>
       {% endif %}
     </div>
     <button class="dots" id="dots" aria-label="Menu">&#8942;</button>
     <div class="menu" id="menu">
       {% if user.is_authenticated and user.farmer_profile %}
         <a href="{% url 'profile' %}">👤 <span data-i="mProf">My profile</span></a>
-        <a href="{% url 'detect_disease' %}">🔬 Detect disease</a>
-        <a href="{% url 'my_predictions' %}">📋 My predictions</a>
-        <a href="{% url 'farmer_feedback' %}">💬 Feedback &amp; support</a>
+        <a href="{% url 'detect_disease' %}" data-i="mDetect">🔬 Detect disease</a>
+        <a href="{% url 'my_predictions' %}" data-i="mPreds">📋 My predictions</a>
+        <a href="{% url 'farmer_feedback' %}" data-i="mFeed">💬 Feedback &amp; support</a>
       {% else %}
-        <a href="{% url 'login' %}">🔐 Farmer login</a>
-        <a href="{% url 'register' %}">📝 Farmer register</a>
+        <a href="{% url 'login' %}" data-i="mLogin">🔐 Farmer login</a>
+        <a href="{% url 'register' %}" data-i="mReg">📝 Farmer register</a>
       {% endif %}
-      <a href="{% url 'resources' %}">📚 Agricultural resources</a>
+      <a href="{% url 'resources' %}" data-i="mRes">📚 Agricultural resources</a>
       <button type="button" id="btnSettings">⚙️ <span data-i="mSet">Settings</span></button>
       <button type="button" id="btnTheme">🌓 <span data-i="mThm">Switch theme</span></button>
       <button type="button" id="btnAbout">ℹ️ <span data-i="mAbt">About</span></button>
@@ -188,11 +195,11 @@
       <a href="/#market" data-i="nPr">Prices</a>
       <a href="/#use" data-i="nUse">How to use</a>
       <hr>
-      <a href="{% url 'adminportal:login' %}">🛡️ Admin Portal</a>
+      <a href="{% url 'adminportal:login' %}" data-i="mAdmin">🛡️ Admin Portal</a>
       {% if user.is_authenticated %}
         <form method="post" action="{% url 'log_out' %}" style="margin:0">
           {% csrf_token %}
-          <button type="submit" style="color:#dc2626">🚪 Sign out</button>
+          <button type="submit" style="color:#dc2626" data-i="mSignOut">🚪 Sign out</button>
         </form>
       {% endif %}
     </div>
@@ -226,6 +233,7 @@
     <div class="card" id="csModalBody"></div>
   </div>
 
+  <script src="{% static 'farmer/js/cropsathi_i18n.js' %}"></script>
   <script>
     (function(){
       var root = document.documentElement;
@@ -242,7 +250,8 @@
       window.csOpenModal = function(html){
         var body = document.getElementById("csModalBody");
         var modal = document.getElementById("csModal");
-        body.innerHTML = html + '<p style="margin-top:16px"><button type="button" class="btn o" id="csModalClose">Close</button></p>';
+        var closeLbl = window.csT ? window.csT("setClose", "Close") : "Close";
+        body.innerHTML = html + '<p style="margin-top:16px"><button type="button" class="btn o" id="csModalClose">' + closeLbl + '</button></p>';
         document.getElementById("csModalClose").onclick = window.csCloseModal;
         modal.classList.add("on");
       };
@@ -267,29 +276,30 @@
       var btnAbout = document.getElementById("btnAbout");
       if(btnAbout){
         btnAbout.onclick = function(){
-          window.csOpenModal("<h3>CropSathi AI</h3><p>CropSathi AI connects farmers with leaf disease diagnostics, multilingual crop advisory, community groups, government schemes, and Agmarknet/e-NAM market resources.</p>");
+          var t = window.csT ? window.csT : function(k, f){ return f; };
+          window.csOpenModal("<h3>" + t("abtTitle", "CropSathi AI") + "</h3><p>" + t("abtDesc", "CropSathi AI connects farmers with leaf disease diagnostics, multilingual crop advisory, community groups, government schemes, and Agmarknet/e-NAM market resources.") + "</p>");
         };
       }
 
       var btnSettings = document.getElementById("btnSettings");
       if(btnSettings){
         btnSettings.onclick = function(){
+          var t = window.csT ? window.csT : function(k, f){ return f; };
           var lang = localStorage.getItem("cs_lang") || "en";
           var th = parseInt(localStorage.getItem("cs_th") || "60", 10);
           window.csOpenModal(
-            '<h3>Settings</h3>' +
-            '<label>Language</label>' +
+            '<h3>' + t("setTitle", "Settings") + '</h3>' +
+            '<label>' + t("setLang", "Language") + '</label>' +
             '<select id="csLangSel" class="form-field">' +
             '<option value="en">English</option><option value="bn">বাংলা</option>' +
             '<option value="hi">हिन्दी</option><option value="mr">मराठी</option><option value="kn">ಕನ್ನಡ</option>' +
             '</select>' +
-            '<label>Confidence threshold: <b id="csThVal">' + th + '%</b></label>' +
+            '<label>' + t("setThresh", "Confidence threshold:") + ' <b id="csThVal">' + th + '%</b></label>' +
             '<input type="range" min="40" max="90" value="' + th + '" id="csThRange" style="width:100%">'
           );
           var sel = document.getElementById("csLangSel");
           sel.value = lang;
           sel.onchange = function(){
-            localStorage.setItem("cs_lang", sel.value);
             if(window.csApplyLanguage){ window.csApplyLanguage(sel.value); }
           };
           var rng = document.getElementById("csThRange");
@@ -299,6 +309,16 @@
           };
         };
       }
+
+      var hdrLangSel = document.getElementById("hdrLangSel");
+      var defaultLang = localStorage.getItem("cs_lang") || "{% if user.is_authenticated and user.farmer_profile %}{{ user.farmer_profile.preferred_language|default:'en' }}{% else %}en{% endif %}";
+      if(hdrLangSel){
+        hdrLangSel.value = defaultLang;
+        hdrLangSel.onchange = function(){
+          if(window.csApplyLanguage){ window.csApplyLanguage(hdrLangSel.value); }
+        };
+      }
+      if(window.csApplyLanguage){ window.csApplyLanguage(defaultLang); }
     })();
   </script>
   {% block extra_js %}{% endblock %}

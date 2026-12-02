@@ -15,7 +15,9 @@ from django.db.models import Avg, Count, Q
 from django.http import FileResponse, Http404, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils._os import safe_join
+from django.utils import timezone
 from django.utils.text import slugify
+from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from adminportal.roles import (
@@ -119,6 +121,62 @@ def _find_disease_guidance(predicted_label: str, crop_obj: Crop | None = None) -
     return None
 
 
+def _get_ai_history(request, farmer: FarmerProfile | None, limit: int = 30) -> list[dict]:
+    """Return chronological AI Mentor turns from DB (approved farmer) or session (guest)."""
+    if farmer:
+        rows = list(
+            Conversation.objects.filter(farmer_profile=farmer)
+            .order_by("-created_at")[:limit]
+        )[::-1]
+        return [
+            {
+                "user_message": row.user_message,
+                "bot_response": row.bot_response,
+                "source": row.source,
+                "language": row.language,
+                "created_at": timezone.localtime(row.created_at).strftime("%H:%M"),
+            }
+            for row in rows
+        ]
+    session_hist = request.session.get("ai_mentor_history") or []
+    return list(session_hist[-limit:])
+
+
+def _record_ai_turn(
+    request,
+    farmer: FarmerProfile | None,
+    language: str,
+    user_message: str,
+    result: dict[str, str],
+) -> str:
+    """Persist an AI Mentor turn to DB or session and return HH:MM timestamp."""
+    if farmer:
+        created = Conversation.objects.create(
+            farmer_profile=farmer,
+            language=language,
+            source=result["source"],
+            user_message=user_message,
+            bot_response=result["reply"],
+        )
+        return timezone.localtime(created.created_at).strftime("%H:%M")
+
+    now_str = timezone.localtime(timezone.now()).strftime("%H:%M")
+    session_hist = list(request.session.get("ai_mentor_history") or [])
+    session_hist.append(
+        {
+            "user_message": user_message,
+            "bot_response": result["reply"],
+            "source": result["source"],
+            "language": language,
+            "created_at": now_str,
+        }
+    )
+    request.session["ai_mentor_history"] = session_hist[-30:]
+    request.session.modified = True
+    return now_str
+
+
+@ensure_csrf_cookie
 def index(request):
     """Public CropSathi AI homepage faithfully matching the reference experience."""
     profile = getattr(request.user, "farmer_profile", None) if request.user.is_authenticated else None
@@ -131,13 +189,7 @@ def index(request):
     )
     recent_listings = MarketListing.objects.select_related("farmer").filter(is_active=True)[:24]
     inference_status = get_inference_status()
-
-    ai_history = []
-    if approved_profile:
-        ai_history = list(
-            Conversation.objects.filter(farmer_profile=approved_profile)
-            .order_by("-created_at")[:15]
-        )[::-1]
+    ai_history = _get_ai_history(request, approved_profile, limit=25)
 
     return render(
         request,
@@ -623,6 +675,7 @@ def feedback(request):
     )
 
 
+@ensure_csrf_cookie
 @require_http_methods(["GET", "POST"])
 def chatbot(request):
     """Dedicated AI Mentor page."""
@@ -632,19 +685,10 @@ def chatbot(request):
         language = (request.POST.get("language") or (farmer.preferred_language if farmer else "en")).strip()
         if user_message:
             result = ask_crop_mentor(user_message, language=language)
-            Conversation.objects.create(
-                farmer_profile=farmer,
-                language=language,
-                source=result["source"],
-                user_message=user_message,
-                bot_response=result["reply"],
-            )
+            _record_ai_turn(request, farmer, language, user_message, result)
             return redirect("chatbot")
 
-    if farmer:
-        conversations = Conversation.objects.filter(farmer_profile=farmer).order_by("created_at")[:50]
-    else:
-        conversations = []
+    conversations = _get_ai_history(request, farmer, limit=50)
 
     return render(
         request,
@@ -778,10 +822,14 @@ def api_diagnose(request):
     )
 
 
-@require_POST
+@require_http_methods(["GET", "POST"])
 def api_mentor(request):
-    """POST /api/mentor/ — CropSathi AI mentor endpoint."""
+    """GET/POST /api/mentor/ — CropSathi AI mentor endpoint with persistent history."""
     import json
+
+    farmer = _get_approved_profile(request)
+    if request.method == "GET":
+        return JsonResponse({"history": _get_ai_history(request, farmer, limit=30)})
 
     if request.content_type == "application/json":
         try:
@@ -792,21 +840,20 @@ def api_mentor(request):
         data = request.POST
 
     message = (data.get("message") or "").strip()
-    language = (data.get("language") or "en").strip()
+    language = (data.get("language") or (farmer.preferred_language if farmer else "en")).strip()
     if not message:
         return JsonResponse({"error": "Message is required."}, status=400)
 
     result = ask_crop_mentor(message, language=language)
-    farmer = _get_approved_profile(request)
-    if farmer:
-        Conversation.objects.create(
-            farmer_profile=farmer,
-            language=language,
-            source=result["source"],
-            user_message=message,
-            bot_response=result["reply"],
-        )
-    return JsonResponse(result)
+    created_at = _record_ai_turn(request, farmer, language, message, result)
+    return JsonResponse(
+        {
+            "reply": result["reply"],
+            "source": result["source"],
+            "language": language,
+            "created_at": created_at,
+        }
+    )
 
 
 @approved_farmer_required
@@ -887,8 +934,24 @@ def api_community(request):
         )
 
     room_id = (request.GET.get("room") or default_room).strip()
-    if room_id.startswith("dm_") and farmer.farmer_code not in room_id:
-        return JsonResponse({"error": "Unauthorized room."}, status=403)
+    current_room_title = "Village Group"
+    current_room_sub = farmer.district
+    active_dm_peer = None
+    if room_id.startswith("dm_"):
+        parts = room_id.split("_")
+        if len(parts) != 3 or farmer.farmer_code not in parts[1:]:
+            return JsonResponse({"error": "Unauthorized room."}, status=403)
+        other_code = parts[2] if parts[1] == farmer.farmer_code else parts[1]
+        active_dm_peer = FarmerProfile.objects.filter(
+            farmer_code=other_code,
+            verification_status=FarmerProfile.STATUS_APPROVED,
+        ).first()
+        if active_dm_peer is None:
+            return JsonResponse({"error": "Peer farmer not found."}, status=404)
+        current_room_title = active_dm_peer.full_name
+        current_room_sub = active_dm_peer.farmer_code
+    elif not room_id.startswith("g_"):
+        room_id = default_room
 
     nearby = list(
         FarmerProfile.objects.filter(
@@ -917,7 +980,18 @@ def api_community(request):
                     "name": peer.full_name,
                     "sub": peer.farmer_code,
                 }
+    if active_dm_peer and room_id not in dm_rooms:
+        dm_rooms[room_id] = {
+            "room_id": room_id,
+            "name": active_dm_peer.full_name,
+            "sub": active_dm_peer.farmer_code,
+        }
 
+    recent_messages = list(
+        CommunityMessage.objects.filter(room_id=room_id)
+        .select_related("sender")
+        .order_by("-created_at")[:150]
+    )[::-1]
     messages_list = [
         {
             "id": m.pk,
@@ -925,17 +999,17 @@ def api_community(request):
             "sender_name": m.sender.full_name,
             "is_me": m.sender_id == farmer.pk,
             "message": m.message,
-            "created_at": m.created_at.strftime("%H:%M"),
+            "created_at": timezone.localtime(m.created_at).strftime("%H:%M"),
         }
-        for m in CommunityMessage.objects.filter(room_id=room_id)
-        .select_related("sender")
-        .order_by("created_at")[:150]
+        for m in recent_messages
     ]
 
     return JsonResponse(
         {
             "default_room": default_room,
             "current_room": room_id,
+            "current_room_title": current_room_title,
+            "current_room_sub": current_room_sub,
             "nearby_farmers": nearby,
             "dm_rooms": list(dm_rooms.values()),
             "messages": messages_list,

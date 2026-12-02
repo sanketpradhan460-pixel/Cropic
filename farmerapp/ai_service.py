@@ -49,6 +49,45 @@ FERT_REPLIES = {
 }
 
 
+PEST_REPLIES = {
+    "en": "Check leaf undersides for caterpillars, aphids, thrips, or whiteflies. Remove heavily damaged leaves, install yellow sticky traps, try neem-based spray in the evening, and consult your nearest KVK before using chemical insecticides.",
+    "bn": "পাতার নিচে শুঁয়োপোকা, জাবপোকা, থ্রিপস বা সাদা মাছি আছে কিনা দেখুন। বেশি ক্ষতিগ্রস্ত পাতা সরিয়ে ফেলুন, হলুদ আঠালো ফাঁদ বসান, সন্ধ্যায় নিম-ভিত্তিক স্প্রে ব্যবহার করতে পারেন এবং রাসায়নিক কীটনাশক দেওয়ার আগে নিকটস্থ কেভিকে-র পরামর্শ নিন।",
+    "hi": "पत्ती की निचली सतह पर सुंडी, माहू (चेपा), थ्रिप्स या सफेद मक्खी की जांच करें। अधिक प्रभावित पत्तियां हटा दें, पीले चिपचिपे ट्रैप लगाएं, शाम को नीम आधारित छिड़काव करें और रासायनिक कीटनाशक से पहले अपने नजदीकी केवीके (KVK) से सलाह लें।",
+    "mr": "पानांच्या खालच्या बाजूला अळी, मावा, फुलकिडे किंवा पांढरी माशी आहे का ते तपासा. जास्त खराब झालेली पाने काढून टाका, पिवळे चिकट सापळे लावा, संध्याकाळी निंबोळी अर्क फवारा आणि रासायनिक कीटकनाशकापूर्वी जवळच्या केव्हीकेचा सल्ला घ्या.",
+    "kn": "ಎಲೆಯ ಕೆಳಭಾಗದಲ್ಲಿ ಹುಳು, ಹೇನು, ಥ್ರಿಪ್ಸ್ ಅಥವಾ ಬಿಳಿ ನೊಣ ಇದೆಯೇ ನೋಡಿ. ಹೆಚ್ಚು ಹಾನಿಯಾದ ಎಲೆಗಳನ್ನು ತೆಗೆದುಹಾಕಿ, ಹಳದಿ ಅಂಟು ಬಲೆಗಳನ್ನು ಇಡಿ, ಸಂಜೆ ಬೇವಿನ ಆಧಾರಿತ ಸಿಂಪಡಣೆ ಬಳಸಿ ಮತ್ತು ರಾಸಾಯನಿಕ ಕೀಟನಾಶಕಕ್ಕೆ ಮೊದಲು ಸಮೀಪದ ಕೆವಿಕೆ ಸಲಹೆ ಪಡೆಯಿರಿ.",
+}
+
+WILT_REPLIES = {
+    "en": "Wilting can be caused by water stress, waterlogging, root rot, or stem borers. Check soil moisture and root colour; drain standing water if waterlogged, avoid over-watering, and consult your nearest KVK with a plant sample.",
+    "bn": "গাছ ঝিমিয়ে পড়ার কারণ হতে পারে জলের অভাব, জলাবদ্ধতা, শিকড় পচা বা ডাঁটা ছিদ্রকারী পোকা। মাটির আর্দ্রতা ও শিকড়ের রঙ পরীক্ষা করুন; জল জমে থাকলে নিকাশ করুন এবং গাছের নমুনা নিয়ে নিকটস্থ কেভিকে-তে দেখান।",
+    "hi": "पौधे के मुरझाने का कारण पानी की कमी, जलभराव, जड़ सड़न या तना छेदक कीट हो सकता है। मिट्टी की नमी और जड़ का रंग जांचें; पानी भरा हो तो निकासी करें और पौधे के नमूने के साथ नजदीकी केवीके से संपर्क करें।",
+    "mr": "झाड कोमेजण्याचे कारण पाण्याचा ताण, पाणी साचणे, मुळकुज किंवा खोडकिडा असू शकते. जमिनीतील ओलावा व मुळांचा रंग तपासा; पाणी साचले असल्यास निचरा करा आणि नमुना घेऊन जवळच्या केव्हीकेत दाखवा.",
+    "kn": "ಗಿಡ ಬಾಡಲು ನೀರಿನ ಕೊರತೆ, ನೀರು ನಿಲ್ಲುವುದು, ಬೇರು ಕೊಳೆತ ಅಥವಾ ಕಾಂಡ ಕೊರಕ ಕಾರಣವಾಗಬಹುದು. ಮಣ್ಣಿನ ತೇವಾಂಶ ಮತ್ತು ಬೇರಿನ ಬಣ್ಣ ಪರಿಶೀಲಿಸಿ; ನೀರು ನಿಂತಿದ್ದರೆ ಹೊರಹಾಕಿ ಮತ್ತು ಸಮೀಪದ ಕೆವಿಕೆಗೆ ಸಸಿ ಮಾದರಿ ತೋರಿಸಿ.",
+}
+
+DEFAULT_REPLIES = {
+    "en": "Tell me your crop (e.g., rice, potato, tomato) and visible symptoms (spots, yellowing, curling, insects, or wilting), or upload a clear leaf photo in Diagnose. For urgent advice, call Kisan Call Centre: 1800-180-1551.",
+    "bn": "আপনার ফসল (যেমন ধান, আলু, টমেটো) এবং গাছে কী লক্ষণ দেখা যাচ্ছে (দাগ, হলুদ হওয়া, পাতা কোঁকড়ানো, পোকা বা ঝিমিয়ে পড়া) তা বলুন, অথবা 'রোগ পরীক্ষা' বিভাগে পাতার পরিষ্কার ছবি আপলোড করুন। জরুরি পরামর্শের জন্য কিষান কল সেন্টার: 1800-180-1551।",
+    "hi": "अपनी फसल (जैसे धान, आलू, टमाटर) और दिखने वाले लक्षण (धब्बे, पीलापन, पत्तियों का मुड़ना, कीट या मुरझाना) बताएं, या 'पत्ती जांच' में साफ फोटो अपलोड करें। त्वरित सहायता के लिए किसान कॉल सेंटर: 1800-180-1551।",
+    "mr": "तुमचे पीक (उदा. भात, बटाटा, टोमॅटो) आणि दिसणारी लक्षणे (डाग, पिवळेपणा, पाने मुरगळणे, कीड किंवा कोमेजणे) सांगा, किंवा 'तपासणी' मध्ये पानाचा स्पष्ट फोटो अपलोड करा. तात्काळ मदतीसाठी किसान कॉल सेंटर: 1800-180-1551.",
+    "kn": "ನಿಮ್ಮ ಬೆಳೆ (ಉದಾ. ಭತ್ತ, ಆಲೂಗಡ್ಡೆ, ಟೊಮೆಟೊ) ಮತ್ತು ಕಾಣುವ ಲಕ್ಷಣಗಳನ್ನು (ಚುಕ್ಕೆಗಳು, ಹಳದಿ ಬಣ್ಣ, ಎಲೆ ಸುರುಳಿ, ಕೀಟ ಅಥವಾ ಬಾಡುವಿಕೆ) ತಿಳಿಸಿ, ಅಥವಾ 'ರೋಗ ಪತ್ತೆ'ಯಲ್ಲಿ ಸ್ಪಷ್ಟ ಎಲೆಯ ಫೋಟೋ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ. ತುರ್ತು ಸಲಹೆಗೆ ಕಿಸಾನ್ ಕಾಲ್ ಸೆಂಟರ್: 1800-180-1551.",
+}
+
+FIELD_LABELS = {
+    "en": ("Symptoms", "Guidance", "Prevention", "Upload a clear leaf photo in Diagnose or consult your nearest KVK before spraying."),
+    "bn": ("লক্ষণ", "পরামর্শ", "প্রতিরোধ", "স্প্রে করার আগে 'রোগ পরীক্ষা' বিভাগে পাতার পরিষ্কার ছবি আপলোড করুন বা নিকটস্থ কেভিকে-র পরামর্শ নিন।"),
+    "hi": ("लक्षण", "सलाह", "रोकथाम", "छिड़काव से पहले 'पत्ती जांच' में साफ फोटो अपलोड करें या अपने नजदीकी केवीके से सलाह लें।"),
+    "mr": ("लक्षणे", "मार्गदर्शन", "प्रतिबंध", "फवारणीपूर्वी 'पानाची तपासणी' मध्ये स्पष्ट फोटो अपलोड करा किंवा जवळच्या केव्हीकेचा सल्ला घ्या."),
+    "kn": ("ಲಕ್ಷಣಗಳು", "ಮಾರ್ಗದರ್ಶನ", "ತಡೆಗಟ್ಟುವಿಕೆ", "ಸಿಂಪಡಿಸುವ ಮೊದಲು 'ರೋಗ ಪತ್ತೆ'ಯಲ್ಲಿ ಸ್ಪಷ್ಟ ಫೋಟೋ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ ಅಥವಾ ಸಮೀಪದ ಕೆವಿಕೆ ಸಲಹೆ ಪಡೆಯಿರಿ."),
+}
+
+_GREETING_RE = re.compile(
+    r"(?:^|\b)(hi|hello|hey|namaste|namaskar|hii+)(?:\b|$)"
+    r"|নমস্কার|হ্যালো|नमस्ते|नमस्कार|ನಮಸ್ಕಾರ",
+    re.IGNORECASE,
+)
+
+
 def _clean_ai_text(text: str) -> str:
     text = re.sub(r"\*\*(.*?)\*\*", r"\1", text)
     text = re.sub(r"\[\d+\]", "", text)
@@ -66,13 +105,29 @@ def _match_published_disease(query: str) -> Disease | None:
             return disease
     keywords = {
         "brown spot": "brownspot",
+        "বাদামি দাগ": "brownspot",
+        "भूरा धब्बा": "brownspot",
         "blast": "blast",
+        "ব্লাস্ট": "blast",
+        "झुलसा": "blast",
         "bacterial": "blb",
         "early blight": "early",
         "late blight": "late",
         "curl": "leafcurl",
+        "कোঁকড়ানো": "leafcurl",
+        "मुड़": "leafcurl",
+        "मुरगळ": "leafcurl",
         "yellow": "leafcurl",
+        "হলুদ": "leafcurl",
+        "पील": "leafcurl",
+        "पिवळ": "leafcurl",
+        "ಹಳದಿ": "leafcurl",
         "spots": "brownspot",
+        "spot": "brownspot",
+        "দাগ": "brownspot",
+        "धब्ब": "brownspot",
+        "डाग": "brownspot",
+        "ಚುಕ್ಕೆ": "brownspot",
     }
     for kw, code in keywords.items():
         if kw in q:
@@ -123,31 +178,34 @@ def ask_crop_mentor(user_message: str, language: str = "en") -> dict[str, str]:
 
     # Structured local/DB knowledge fallback (never fabricates live API responses)
     q = user_message.lower().strip()
-    if any(w in q for w in ("hi", "hello", "namaste", "namaskar", "নমস্কার", "नमस्ते", "नमस्कार", "ನಮಸ್ಕಾರ")):
-        return {"reply": GREETINGS[lang], "source": "knowledge_base"}
-    if any(w in q for w in ("scheme", "pm-kisan", "pmfby", "loan", "insurance", "प्रकल्प", "योजना", "ಯೋಜನೆ")):
+    if any(w in q for w in ("scheme", "pm-kisan", "pm kisan", "pmfby", "loan", "insurance", "subsidy", "প্রকল্প", "যোজনা", "योजना", "ಯೋಜನೆ")):
         return {"reply": SCHEME_REPLIES[lang], "source": "knowledge_base"}
-    if any(w in q for w in ("price", "mandi", "sell", "market", "agmarknet", "enam", "দাম", "भाव", "ಬೆಲೆ")):
+    if any(w in q for w in ("price", "mandi", "sell", "market", "agmarknet", "enam", "দাম", "বাজার", "भाव", "मंडी", "बाजार", "ಬೆಲೆ", "ಮಾರುಕಟ್ಟೆ")):
         return {"reply": MARKET_REPLIES[lang], "source": "knowledge_base"}
-    if any(w in q for w in ("fertil", "urea", "dap", "compost", "bio", "সার", "खाद", "खत", "ಗೊಬ್ಬರ")):
+    if any(w in q for w in ("fertil", "urea", "dap", "compost", "bio", "npk", "সার", "खाद", "खत", "ಗೊಬ್ಬರ")):
         return {"reply": FERT_REPLIES[lang], "source": "knowledge_base"}
+    if any(w in q for w in ("insect", "pest", "worm", "caterpillar", "aphid", "whitefly", "bug", "eating", "পোকা", "कीट", "कीड", "अळी", "ಕೀಟ", "ಹುಳು")):
+        return {"reply": PEST_REPLIES[lang], "source": "knowledge_base"}
+    if any(w in q for w in ("wilt", "wilting", "droop", "dry", "ঝিমি", "শুক", "मुरझा", "सूख", "कोमेज", "ಬಾಡು")):
+        return {"reply": WILT_REPLIES[lang], "source": "knowledge_base"}
 
     matched = _match_published_disease(user_message)
     if matched:
+        sym_lbl, guid_lbl, prev_lbl, footer_note = FIELD_LABELS[lang]
         parts = [
             f"{matched.crop.name}: {matched.name}",
-            f"Symptoms: {matched.symptoms}",
-            f"Guidance: {matched.treatment_guidance}",
+            f"{sym_lbl}: {matched.symptoms}",
+            f"{guid_lbl}: {matched.treatment_guidance}",
         ]
         if matched.prevention:
-            parts.append(f"Prevention: {matched.prevention}")
-        parts.append("Upload a clear leaf photo in Diagnose or consult your nearest KVK before spraying.")
+            parts.append(f"{prev_lbl}: {matched.prevention}")
+        parts.append(footer_note)
         return {"reply": "\n\n".join(parts), "source": "knowledge_base"}
 
+    if _GREETING_RE.search(q):
+        return {"reply": GREETINGS[lang], "source": "knowledge_base"}
+
     return {
-        "reply": (
-            "Tell me your crop (e.g., rice, potato, tomato) and visible symptoms (spots, yellowing, curling, insects, or wilting), "
-            "or upload a clear leaf photo in Diagnose. For urgent advice, call Kisan Call Centre: 1800-180-1551."
-        ),
+        "reply": DEFAULT_REPLIES[lang],
         "source": "knowledge_base",
     }

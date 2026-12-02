@@ -26,12 +26,12 @@
         <div>🆔 <span data-i="fid">Farmer ID</span>: <b>{{ approved_profile.farmer_code }}</b></div>
       </div>
       <div class="row" style="flex-direction:column;align-items:stretch">
-        <a class="btn" href="{% url 'detect_disease' %}">🔬 Detect Disease</a>
-        <a class="btn o" href="{% url 'my_predictions' %}">📋 My Predictions</a>
+        <a class="btn" href="{% url 'detect_disease' %}" data-i="dDet">🔬 Detect Disease</a>
+        <a class="btn o" href="{% url 'my_predictions' %}" data-i="dPreds">📋 My Predictions</a>
         <a class="btn o" href="{% url 'profile' %}" data-i="dEd">Edit</a>
         <form method="post" action="{% url 'log_out' %}" style="margin:0">
           {% csrf_token %}
-          <button type="submit" class="btn r" style="width:100%">🚪 Logout</button>
+          <button type="submit" class="btn r" style="width:100%" data-i="dOut">🚪 Logout</button>
         </form>
       </div>
     {% else %}
@@ -42,8 +42,8 @@
       </div>
       <div class="row">
         <a class="btn" href="{% url 'register' %}" data-i="dCr">Register</a>
-        <a class="btn o" href="{% url 'login' %}">Sign in</a>
-        <a class="btn o" href="{% url 'adminportal:login' %}">🛡️ Admin Login</a>
+        <a class="btn o" href="{% url 'login' %}" data-i="dSign">Sign in</a>
+        <a class="btn o" href="{% url 'adminportal:login' %}" data-i="btnAdminLogin">🛡️ Admin Login</a>
       </div>
     {% endif %}
   </div>
@@ -54,7 +54,7 @@
     <div class="row">
       <a class="btn w" href="#diagnose" data-i="cta">Start diagnosis</a>
       {% if not approved_profile %}
-        <a class="btn o" style="background:#ffffff22;color:#fff;border-color:#ffffff55" href="{% url 'register' %}">Register as Farmer</a>
+        <a class="btn o" style="background:#ffffff22;color:#fff;border-color:#ffffff55" href="{% url 'register' %}" data-i="regFarmer">Register as Farmer</a>
       {% endif %}
     </div>
   </div>
@@ -76,9 +76,9 @@
           {% endfor %}
         </select>
         {% if inference_status.inference_ready %}
-          <span class="pill g" id="engPill">Engine: Inception CNN (server)</span>
+          <span class="pill g" id="engPill" data-i="engReady">Engine: Inception CNN (server)</span>
         {% else %}
-          <span class="pill y" id="engPill">Prediction service unavailable</span>
+          <span class="pill y" id="engPill" data-i="engUnavail">Prediction service unavailable</span>
         {% endif %}
       </div>
       <p></p>
@@ -90,9 +90,9 @@
       <p class="row" style="margin-top:12px">
         <button type="button" class="btn" id="btnAnalyze" data-i="go">Analyze</button>
         {% if approved_profile %}
-          <a class="btn o sm" href="{% url 'detect_disease' %}">Full diagnosis page</a>
+          <a class="btn o sm" href="{% url 'detect_disease' %}" data-i="fullDiag">Full diagnosis page</a>
         {% else %}
-          <a class="btn o sm" href="{% url 'login' %}">Sign in to save predictions</a>
+          <a class="btn o sm" href="{% url 'login' %}" data-i="signSave">Sign in to save predictions</a>
         {% endif %}
       </p>
       {% if not inference_status.inference_ready %}
@@ -118,22 +118,25 @@
       <div class="ph">
         <div class="av s">🤖</div>
         <div>CropSathi AI<small data-i="aiOn">Crop mentor · always available</small></div>
+        <label style="margin:0 0 0 auto;color:#fff;font-size:12px;display:flex;align-items:center;gap:5px;cursor:pointer">
+          <input type="checkbox" id="aiAutoVoice"> <span data-i="aiAutoVoice">🔊 Auto voice</span>
+        </label>
       </div>
       <div class="ms" id="aiMessages">
         <div class="b">
           <span class="n" style="color:#d946ef">🤖 CropSathi AI</span>
-          <span style="white-space:pre-wrap" data-i="mHi">Namaste! I am your crop mentor. Tell me what you see on the plant.</span>
-          <span class="tm"><a href="#" class="ai-speak" data-text="Namaste! I am your crop mentor. Tell me what you see on the plant.">🔊</a></span>
+          <span class="txt" style="white-space:pre-wrap" data-i="mHi">Namaste! I am your crop mentor. Tell me what you see on the plant.</span>
+          <span class="tm"><a href="#" class="ai-speak">🔊</a></span>
         </div>
         {% for msg in ai_history %}
           <div class="b me">
             <span style="white-space:pre-wrap">{{ msg.user_message }}</span>
-            <span class="tm">{{ msg.created_at|date:"H:i" }} ✓✓</span>
+            <span class="tm">{{ msg.created_at }} ✓✓</span>
           </div>
           <div class="b">
             <span class="n" style="color:#d946ef">🤖 CropSathi AI ({{ msg.source }})</span>
-            <span style="white-space:pre-wrap">{{ msg.bot_response }}</span>
-            <span class="tm"><a href="#" class="ai-speak" data-text="{{ msg.bot_response|escapejs }}">🔊</a> {{ msg.created_at|date:"H:i" }}</span>
+            <span class="txt" style="white-space:pre-wrap">{{ msg.bot_response }}</span>
+            <span class="tm"><a href="#" class="ai-speak">🔊</a> {{ msg.created_at }}</span>
           </div>
         {% endfor %}
       </div>
@@ -145,6 +148,7 @@
         <button type="button" data-q="Which scheme can help me?" data-i="c2">Which scheme can help me?</button>
       </div>
       <div class="ib">
+        <button type="button" class="sd" id="aiMic" title="Voice input" aria-label="Voice input" style="background:var(--sf);color:var(--tx);border:1px solid var(--bd)">🎤</button>
         <input type="text" id="aiInput" placeholder="Type your question" data-ph="ask">
         <button type="button" class="sd" id="aiSend" aria-label="Send">➤</button>
       </div>
@@ -163,7 +167,7 @@
           {% if approved_profile %}
             {{ approved_profile.full_name }}<small>{{ approved_profile.farmer_code }} · {{ approved_profile.district }}</small>
           {% else %}
-            CropSathi Community<small>Sign in required</small>
+            CropSathi Community<small data-i="cSignReq">Sign in required</small>
           {% endif %}
         </div>
       </div>
@@ -176,7 +180,7 @@
         {% if not approved_profile %}
           <div class="sec" data-i="cJn">Sign in with an approved farmer account to join community chat.</div>
         {% else %}
-          <div class="sec">Loading chats...</div>
+          <div class="sec" data-i="cLoading">Loading chats...</div>
         {% endif %}
       </div>
     </div>
@@ -184,10 +188,10 @@
       {% if not approved_profile %}
         <div class="ms" style="display:flex;align-items:center;justify-content:center;text-align:center">
           <div>
-            <p data-i="cJn">Sign in with an approved farmer account to join village &amp; nearby farmer chat.</p>
+            <p data-i="cJnFull">Sign in with an approved farmer account to join village &amp; nearby farmer chat.</p>
             <div class="row" style="justify-content:center">
               <a class="btn" href="{% url 'register' %}" data-i="dCr">Register</a>
-              <a class="btn o" href="{% url 'login' %}">Sign in</a>
+              <a class="btn o" href="{% url 'login' %}" data-i="dSign">Sign in</a>
             </div>
           </div>
         </div>
@@ -195,7 +199,7 @@
         <div class="ph">
           <button type="button" class="back" id="commBack">←</button>
           <div class="av s">👥</div>
-          <div><span id="commRoomTitle">Village Group</span><small id="commRoomSub">{{ approved_profile.district }}</small></div>
+          <div><span id="commRoomTitle" data-i="cVGroup">Village Group</span><small id="commRoomSub">{{ approved_profile.district }}</small></div>
         </div>
         <div class="ms" id="commMsgs"></div>
         <div class="ib">
@@ -218,7 +222,7 @@
     {% for s in schemes %}
       <div class="card">
         <b>{{ s.name }}</b>
-        <p>{{ s.desc }}</p>
+        <p data-i="sch_{{ s.name }}">{{ s.desc }}</p>
         <a class="btn" href="{{ s.url }}" target="_blank" rel="noopener noreferrer"><span data-i="opn">Open portal</span> ↗</a>
       </div>
     {% endfor %}
@@ -236,12 +240,12 @@
 
   <div id="paneBrowse">
     <div class="chips" id="mktCats" style="background:none;padding:0 0 10px">
-      <button type="button" data-cat="all" style="background:var(--g);color:#fff">All</button>
-      <button type="button" data-cat="crop">🌾 Crop</button>
-      <button type="button" data-cat="seed">🌱 Seed</button>
-      <button type="button" data-cat="bio">♻️ Bio fertiliser</button>
-      <button type="button" data-cat="chem">🧪 Chemical fertiliser</button>
-      <button type="button" data-cat="other">📦 Other</button>
+      <button type="button" data-cat="all" data-i="catAll" style="background:var(--g);color:#fff">All</button>
+      <button type="button" data-cat="crop" data-i="catCrop">🌾 Crop</button>
+      <button type="button" data-cat="seed" data-i="catSeed">🌱 Seed</button>
+      <button type="button" data-cat="bio" data-i="catBio">♻️ Bio fertiliser</button>
+      <button type="button" data-cat="chem" data-i="catChem">🧪 Chemical fertiliser</button>
+      <button type="button" data-cat="other" data-i="catOther">📦 Other</button>
     </div>
     <div class="card" id="mktAverages">
       <b data-i="mAvg">Average asking price</b>
@@ -263,24 +267,24 @@
       {% if approved_profile %}
         <div class="row">
           <select id="postCat">
-            <option value="crop">🌾 Crop</option>
-            <option value="seed">🌱 Seed</option>
-            <option value="bio">♻️ Bio fertiliser</option>
-            <option value="chem">🧪 Chemical fertiliser</option>
-            <option value="other">📦 Other</option>
+            <option value="crop" data-i="catCrop">🌾 Crop</option>
+            <option value="seed" data-i="catSeed">🌱 Seed</option>
+            <option value="bio" data-i="catBio">♻️ Bio fertiliser</option>
+            <option value="chem" data-i="catChem">🧪 Chemical fertiliser</option>
+            <option value="other" data-i="catOther">📦 Other</option>
           </select>
-          <input type="text" id="postItem" maxlength="60" placeholder="Item (for example Potato)" style="flex:1;min-width:150px">
+          <input type="text" id="postItem" maxlength="60" placeholder="Item (for example Potato)" data-ph="postItemPh" style="flex:1;min-width:150px">
         </div>
         <div class="row" style="margin-top:10px">
-          <input type="number" id="postQty" step="0.01" placeholder="Quantity" style="width:130px">
+          <input type="number" id="postQty" step="0.01" placeholder="Quantity" data-ph="postQtyPh" style="width:130px">
           <select id="postUnit"><option value="q">q</option><option value="kg">kg</option><option value="bag">bag</option><option value="L">L</option></select>
-          <input type="number" id="postPrice" step="0.01" placeholder="Price per unit (₹)" style="width:160px">
+          <input type="number" id="postPrice" step="0.01" placeholder="Price per unit (₹)" data-ph="postPricePh" style="width:160px">
         </div>
         <div class="err" id="postErr" style="margin-top:6px"></div>
-        <button type="button" class="btn" id="btnPostListing" style="margin-top:8px">Post listing</button>
+        <button type="button" class="btn" id="btnPostListing" style="margin-top:8px" data-i="postBtn">Post listing</button>
       {% else %}
-        <p class="sub">Please sign in as an approved farmer to post deals.</p>
-        <a class="btn" href="{% url 'login' %}">Sign in</a>
+        <p class="sub" data-i="postSign">Please sign in as an approved farmer to post deals.</p>
+        <a class="btn" href="{% url 'login' %}" data-i="dSign">Sign in</a>
       {% endif %}
     </div>
   </div>
@@ -290,12 +294,12 @@
   <h2 data-i="uT">How to use</h2>
   <p class="sub" data-i="uS">Six simple steps.</p>
   <div class="steps cc">
-    <div class="card"><div class="no">1</div><div><b>Register &amp; get verified</b><br><span class="sub">Submit your farmer profile once; an admin verifies your application before full login access.</span></div></div>
-    <div class="card"><div class="no">2</div><div><b>Take a clear photo</b><br><span class="sub">Pick the crop. One leaf, daylight, close up, not blurry.</span></div></div>
-    <div class="card"><div class="no">3</div><div><b>Read the disease and guidance</b><br><span class="sub">View predicted class, confidence, symptoms, treatment steps, and prevention.</span></div></div>
-    <div class="card"><div class="no">4</div><div><b>Listen to the advice</b><br><span class="sub">Choose your language in Settings and press Listen on any mentor reply or result.</span></div></div>
-    <div class="card"><div class="no">5</div><div><b>Ask the mentor and your community</b><br><span class="sub">Describe symptoms to the AI mentor, or chat with approved farmers in your district.</span></div></div>
-    <div class="card"><div class="no">6</div><div><b>Use schemes and the market</b><br><span class="sub">Check Agmarknet &amp; e-NAM rates, explore schemes, and trade directly with nearby farmers.</span></div></div>
+    <div class="card"><div class="no">1</div><div><b data-i="u1t">Register &amp; get verified</b><br><span class="sub" data-i="u1d">Submit your farmer profile once; an admin verifies your application before full login access.</span></div></div>
+    <div class="card"><div class="no">2</div><div><b data-i="u2t">Take a clear photo</b><br><span class="sub" data-i="u2d">Pick the crop. One leaf, daylight, close up, not blurry.</span></div></div>
+    <div class="card"><div class="no">3</div><div><b data-i="u3t">Read the disease and guidance</b><br><span class="sub" data-i="u3d">View predicted class, confidence, symptoms, treatment steps, and prevention.</span></div></div>
+    <div class="card"><div class="no">4</div><div><b data-i="u4t">Listen to the advice</b><br><span class="sub" data-i="u4d">Choose your language in Settings and press Listen on any mentor reply or result.</span></div></div>
+    <div class="card"><div class="no">5</div><div><b data-i="u5t">Ask the mentor and your community</b><br><span class="sub" data-i="u5d">Describe symptoms to the AI mentor, or chat with approved farmers in your district.</span></div></div>
+    <div class="card"><div class="no">6</div><div><b data-i="u6t">Use schemes and the market</b><br><span class="sub" data-i="u6d">Check Agmarknet &amp; e-NAM rates, explore schemes, and trade directly with nearby farmers.</span></div></div>
   </div>
 </section>
 {% endblock %}
