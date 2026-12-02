@@ -23,6 +23,9 @@ media/community_files/
 dataset/
 model_inception.backup.h5
 
+# Local Private Hackathon / Presentation Notes (never push to git)
+CROPSATHI_HACKATHON_NOTES.txt
+
 # VS Code
 .vscode/
 
