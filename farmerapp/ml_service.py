@@ -176,12 +176,17 @@ def _load_inception_model() -> tuple[Any, dict[int, str], str | None]:
             return None, {}, _MODEL_ERROR
 
         try:
-            from tensorflow.keras.models import load_model
+            import tf_keras  # Legacy Keras 2 loader for .h5 compatibility on TF 2.16+ / Python 3.12
+
+            load_model = tf_keras.models.load_model
         except ImportError:
-            _MODEL_ERROR = (
-                "Prediction service unavailable: TensorFlow runtime is not installed in this Python environment."
-            )
-            return None, {}, _MODEL_ERROR
+            try:
+                from tensorflow.keras.models import load_model
+            except ImportError:
+                _MODEL_ERROR = (
+                    "Prediction service unavailable: TensorFlow runtime is not installed in this Python environment."
+                )
+                return None, {}, _MODEL_ERROR
 
         try:
             loaded = load_model(str(model_path), compile=False)
@@ -259,7 +264,10 @@ def warmup_model() -> dict[str, Any]:
     model, _, _ = _load_inception_model()
     if model is not None:
         try:
-            from tensorflow.keras.applications.inception_v3 import preprocess_input
+            try:
+                from tensorflow.keras.applications.inception_v3 import preprocess_input
+            except ImportError:
+                from tf_keras.applications.inception_v3 import preprocess_input
 
             dummy = preprocess_input(np.zeros((1, 224, 224, 3), dtype=np.float32))
             _run_model_forward(model, dummy)
@@ -545,7 +553,10 @@ def predict_crop_disease(
         )
 
     try:
-        from tensorflow.keras.applications.inception_v3 import preprocess_input
+        try:
+            from tensorflow.keras.applications.inception_v3 import preprocess_input
+        except ImportError:
+            from tf_keras.applications.inception_v3 import preprocess_input
 
         with Image.open(image_path) as im:
             rgb = ImageOps.exif_transpose(im).convert("RGB").resize((224, 224))
