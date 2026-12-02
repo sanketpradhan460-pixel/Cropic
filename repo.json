@@ -1,0 +1,370 @@
+[
+  {
+    "name": ".env.example",
+    "path": ".env.example",
+    "sha": "d7ba898040823b56c9ce74ae351947b6007fab6d",
+    "size": 1008,
+    "url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/.env.example?ref=main",
+    "html_url": "https://github.com/sanketpradhan460-pixel/Cropic/blob/main/.env.example",
+    "git_url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/blobs/d7ba898040823b56c9ce74ae351947b6007fab6d",
+    "download_url": "https://raw.githubusercontent.com/sanketpradhan460-pixel/Cropic/main/.env.example",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/.env.example?ref=main",
+      "git": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/blobs/d7ba898040823b56c9ce74ae351947b6007fab6d",
+      "html": "https://github.com/sanketpradhan460-pixel/Cropic/blob/main/.env.example"
+    }
+  },
+  {
+    "name": ".gitattributes",
+    "path": ".gitattributes",
+    "sha": "092d8486bdea2dd670f0d9c197a1f6408b1d7588",
+    "size": 470,
+    "url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/.gitattributes?ref=main",
+    "html_url": "https://github.com/sanketpradhan460-pixel/Cropic/blob/main/.gitattributes",
+    "git_url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/blobs/092d8486bdea2dd670f0d9c197a1f6408b1d7588",
+    "download_url": "https://raw.githubusercontent.com/sanketpradhan460-pixel/Cropic/main/.gitattributes",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/.gitattributes?ref=main",
+      "git": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/blobs/092d8486bdea2dd670f0d9c197a1f6408b1d7588",
+      "html": "https://github.com/sanketpradhan460-pixel/Cropic/blob/main/.gitattributes"
+    }
+  },
+  {
+    "name": ".gitignore",
+    "path": ".gitignore",
+    "sha": "a6743b4453eca46e9bd717e37d3c81ea4b75a028",
+    "size": 307,
+    "url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/.gitignore?ref=main",
+    "html_url": "https://github.com/sanketpradhan460-pixel/Cropic/blob/main/.gitignore",
+    "git_url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/blobs/a6743b4453eca46e9bd717e37d3c81ea4b75a028",
+    "download_url": "https://raw.githubusercontent.com/sanketpradhan460-pixel/Cropic/main/.gitignore",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/.gitignore?ref=main",
+      "git": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/blobs/a6743b4453eca46e9bd717e37d3c81ea4b75a028",
+      "html": "https://github.com/sanketpradhan460-pixel/Cropic/blob/main/.gitignore"
+    }
+  },
+  {
+    "name": "Crop Disease Detection.pdf",
+    "path": "Crop Disease Detection.pdf",
+    "sha": "87700dafad5dee1423518df1ac588d386f89c1c4",
+    "size": 781979,
+    "url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/Crop%20Disease%20Detection.pdf?ref=main",
+    "html_url": "https://github.com/sanketpradhan460-pixel/Cropic/blob/main/Crop%20Disease%20Detection.pdf",
+    "git_url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/blobs/87700dafad5dee1423518df1ac588d386f89c1c4",
+    "download_url": "https://raw.githubusercontent.com/sanketpradhan460-pixel/Cropic/main/Crop%20Disease%20Detection.pdf",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/Crop%20Disease%20Detection.pdf?ref=main",
+      "git": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/blobs/87700dafad5dee1423518df1ac588d386f89c1c4",
+      "html": "https://github.com/sanketpradhan460-pixel/Cropic/blob/main/Crop%20Disease%20Detection.pdf"
+    }
+  },
+  {
+    "name": "Dockerfile",
+    "path": "Dockerfile",
+    "sha": "88a03b008c1bee705b4ded51ea4728a410f358d5",
+    "size": 523,
+    "url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/Dockerfile?ref=main",
+    "html_url": "https://github.com/sanketpradhan460-pixel/Cropic/blob/main/Dockerfile",
+    "git_url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/blobs/88a03b008c1bee705b4ded51ea4728a410f358d5",
+    "download_url": "https://raw.githubusercontent.com/sanketpradhan460-pixel/Cropic/main/Dockerfile",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/Dockerfile?ref=main",
+      "git": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/blobs/88a03b008c1bee705b4ded51ea4728a410f358d5",
+      "html": "https://github.com/sanketpradhan460-pixel/Cropic/blob/main/Dockerfile"
+    }
+  },
+  {
+    "name": "README.md",
+    "path": "README.md",
+    "sha": "cd23a079aeadb276e96371a9230bda338582b17b",
+    "size": 16285,
+    "url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/README.md?ref=main",
+    "html_url": "https://github.com/sanketpradhan460-pixel/Cropic/blob/main/README.md",
+    "git_url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/blobs/cd23a079aeadb276e96371a9230bda338582b17b",
+    "download_url": "https://raw.githubusercontent.com/sanketpradhan460-pixel/Cropic/main/README.md",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/README.md?ref=main",
+      "git": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/blobs/cd23a079aeadb276e96371a9230bda338582b17b",
+      "html": "https://github.com/sanketpradhan460-pixel/Cropic/blob/main/README.md"
+    }
+  },
+  {
+    "name": "adminportal",
+    "path": "adminportal",
+    "sha": "427712682b5201be2c10bd2ec72bc95eac44c5e7",
+    "size": 0,
+    "url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/adminportal?ref=main",
+    "html_url": "https://github.com/sanketpradhan460-pixel/Cropic/tree/main/adminportal",
+    "git_url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/trees/427712682b5201be2c10bd2ec72bc95eac44c5e7",
+    "download_url": null,
+    "type": "dir",
+    "_links": {
+      "self": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/adminportal?ref=main",
+      "git": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/trees/427712682b5201be2c10bd2ec72bc95eac44c5e7",
+      "html": "https://github.com/sanketpradhan460-pixel/Cropic/tree/main/adminportal"
+    }
+  },
+  {
+    "name": "api",
+    "path": "api",
+    "sha": "440fdaf8246dc890543cffbd527e885d1ad774a6",
+    "size": 0,
+    "url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/api?ref=main",
+    "html_url": "https://github.com/sanketpradhan460-pixel/Cropic/tree/main/api",
+    "git_url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/trees/440fdaf8246dc890543cffbd527e885d1ad774a6",
+    "download_url": null,
+    "type": "dir",
+    "_links": {
+      "self": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/api?ref=main",
+      "git": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/trees/440fdaf8246dc890543cffbd527e885d1ad774a6",
+      "html": "https://github.com/sanketpradhan460-pixel/Cropic/tree/main/api"
+    }
+  },
+  {
+    "name": "assets",
+    "path": "assets",
+    "sha": "b9c3780acfc3f7d142fcf9c20697fb40ffb2b324",
+    "size": 0,
+    "url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/assets?ref=main",
+    "html_url": "https://github.com/sanketpradhan460-pixel/Cropic/tree/main/assets",
+    "git_url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/trees/b9c3780acfc3f7d142fcf9c20697fb40ffb2b324",
+    "download_url": null,
+    "type": "dir",
+    "_links": {
+      "self": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/assets?ref=main",
+      "git": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/trees/b9c3780acfc3f7d142fcf9c20697fb40ffb2b324",
+      "html": "https://github.com/sanketpradhan460-pixel/Cropic/tree/main/assets"
+    }
+  },
+  {
+    "name": "farmer.ppt",
+    "path": "farmer.ppt",
+    "sha": "11ee06577a75fa237e35259a48bcd1e92305f748",
+    "size": 5581312,
+    "url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/farmer.ppt?ref=main",
+    "html_url": "https://github.com/sanketpradhan460-pixel/Cropic/blob/main/farmer.ppt",
+    "git_url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/blobs/11ee06577a75fa237e35259a48bcd1e92305f748",
+    "download_url": "https://raw.githubusercontent.com/sanketpradhan460-pixel/Cropic/main/farmer.ppt",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/farmer.ppt?ref=main",
+      "git": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/blobs/11ee06577a75fa237e35259a48bcd1e92305f748",
+      "html": "https://github.com/sanketpradhan460-pixel/Cropic/blob/main/farmer.ppt"
+    }
+  },
+  {
+    "name": "farmerapp",
+    "path": "farmerapp",
+    "sha": "8dab9d57988b35a4595764511910e17b1881cb21",
+    "size": 0,
+    "url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/farmerapp?ref=main",
+    "html_url": "https://github.com/sanketpradhan460-pixel/Cropic/tree/main/farmerapp",
+    "git_url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/trees/8dab9d57988b35a4595764511910e17b1881cb21",
+    "download_url": null,
+    "type": "dir",
+    "_links": {
+      "self": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/farmerapp?ref=main",
+      "git": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/trees/8dab9d57988b35a4595764511910e17b1881cb21",
+      "html": "https://github.com/sanketpradhan460-pixel/Cropic/tree/main/farmerapp"
+    }
+  },
+  {
+    "name": "farmersproject",
+    "path": "farmersproject",
+    "sha": "d1c8948245acb02fd1b69408b125ec3669e731d5",
+    "size": 0,
+    "url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/farmersproject?ref=main",
+    "html_url": "https://github.com/sanketpradhan460-pixel/Cropic/tree/main/farmersproject",
+    "git_url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/trees/d1c8948245acb02fd1b69408b125ec3669e731d5",
+    "download_url": null,
+    "type": "dir",
+    "_links": {
+      "self": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/farmersproject?ref=main",
+      "git": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/trees/d1c8948245acb02fd1b69408b125ec3669e731d5",
+      "html": "https://github.com/sanketpradhan460-pixel/Cropic/tree/main/farmersproject"
+    }
+  },
+  {
+    "name": "govtapp",
+    "path": "govtapp",
+    "sha": "3f43554cad07607dfbf25b2cbccf938dddfe2738",
+    "size": 0,
+    "url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/govtapp?ref=main",
+    "html_url": "https://github.com/sanketpradhan460-pixel/Cropic/tree/main/govtapp",
+    "git_url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/trees/3f43554cad07607dfbf25b2cbccf938dddfe2738",
+    "download_url": null,
+    "type": "dir",
+    "_links": {
+      "self": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/govtapp?ref=main",
+      "git": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/trees/3f43554cad07607dfbf25b2cbccf938dddfe2738",
+      "html": "https://github.com/sanketpradhan460-pixel/Cropic/tree/main/govtapp"
+    }
+  },
+  {
+    "name": "manage.py",
+    "path": "manage.py",
+    "sha": "8bb893fedfc291fa96c67926a14b66f91dafbc93",
+    "size": 670,
+    "url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/manage.py?ref=main",
+    "html_url": "https://github.com/sanketpradhan460-pixel/Cropic/blob/main/manage.py",
+    "git_url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/blobs/8bb893fedfc291fa96c67926a14b66f91dafbc93",
+    "download_url": "https://raw.githubusercontent.com/sanketpradhan460-pixel/Cropic/main/manage.py",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/manage.py?ref=main",
+      "git": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/blobs/8bb893fedfc291fa96c67926a14b66f91dafbc93",
+      "html": "https://github.com/sanketpradhan460-pixel/Cropic/blob/main/manage.py"
+    }
+  },
+  {
+    "name": "media",
+    "path": "media",
+    "sha": "784f8eadaba69e5e02b50f4ed6c2680b5237bf32",
+    "size": 0,
+    "url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/media?ref=main",
+    "html_url": "https://github.com/sanketpradhan460-pixel/Cropic/tree/main/media",
+    "git_url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/trees/784f8eadaba69e5e02b50f4ed6c2680b5237bf32",
+    "download_url": null,
+    "type": "dir",
+    "_links": {
+      "self": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/media?ref=main",
+      "git": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/trees/784f8eadaba69e5e02b50f4ed6c2680b5237bf32",
+      "html": "https://github.com/sanketpradhan460-pixel/Cropic/tree/main/media"
+    }
+  },
+  {
+    "name": "model_inception.h5",
+    "path": "model_inception.h5",
+    "sha": "d3222ae929996d1dec2e351440a0a23d8a767e3f",
+    "size": 134,
+    "url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/model_inception.h5?ref=main",
+    "html_url": "https://github.com/sanketpradhan460-pixel/Cropic/blob/main/model_inception.h5",
+    "git_url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/blobs/d3222ae929996d1dec2e351440a0a23d8a767e3f",
+    "download_url": "https://raw.githubusercontent.com/sanketpradhan460-pixel/Cropic/main/model_inception.h5",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/model_inception.h5?ref=main",
+      "git": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/blobs/d3222ae929996d1dec2e351440a0a23d8a767e3f",
+      "html": "https://github.com/sanketpradhan460-pixel/Cropic/blob/main/model_inception.h5"
+    }
+  },
+  {
+    "name": "model_labels.json",
+    "path": "model_labels.json",
+    "sha": "1a384526a3bc494de53342725eec2b86b5221672",
+    "size": 975,
+    "url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/model_labels.json?ref=main",
+    "html_url": "https://github.com/sanketpradhan460-pixel/Cropic/blob/main/model_labels.json",
+    "git_url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/blobs/1a384526a3bc494de53342725eec2b86b5221672",
+    "download_url": "https://raw.githubusercontent.com/sanketpradhan460-pixel/Cropic/main/model_labels.json",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/model_labels.json?ref=main",
+      "git": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/blobs/1a384526a3bc494de53342725eec2b86b5221672",
+      "html": "https://github.com/sanketpradhan460-pixel/Cropic/blob/main/model_labels.json"
+    }
+  },
+  {
+    "name": "model_metrics.json",
+    "path": "model_metrics.json",
+    "sha": "4553839dde52402b2f73ba3d00b8c180e23228dc",
+    "size": 5066,
+    "url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/model_metrics.json?ref=main",
+    "html_url": "https://github.com/sanketpradhan460-pixel/Cropic/blob/main/model_metrics.json",
+    "git_url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/blobs/4553839dde52402b2f73ba3d00b8c180e23228dc",
+    "download_url": "https://raw.githubusercontent.com/sanketpradhan460-pixel/Cropic/main/model_metrics.json",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/model_metrics.json?ref=main",
+      "git": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/blobs/4553839dde52402b2f73ba3d00b8c180e23228dc",
+      "html": "https://github.com/sanketpradhan460-pixel/Cropic/blob/main/model_metrics.json"
+    }
+  },
+  {
+    "name": "requirements-local.txt",
+    "path": "requirements-local.txt",
+    "sha": "6349c907695de8780eace1b4a96894f4e4a8930d",
+    "size": 311,
+    "url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/requirements-local.txt?ref=main",
+    "html_url": "https://github.com/sanketpradhan460-pixel/Cropic/blob/main/requirements-local.txt",
+    "git_url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/blobs/6349c907695de8780eace1b4a96894f4e4a8930d",
+    "download_url": "https://raw.githubusercontent.com/sanketpradhan460-pixel/Cropic/main/requirements-local.txt",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/requirements-local.txt?ref=main",
+      "git": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/blobs/6349c907695de8780eace1b4a96894f4e4a8930d",
+      "html": "https://github.com/sanketpradhan460-pixel/Cropic/blob/main/requirements-local.txt"
+    }
+  },
+  {
+    "name": "requirements.txt",
+    "path": "requirements.txt",
+    "sha": "bd5e626af34875d5757d6930442a76da16e6599c",
+    "size": 224,
+    "url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/requirements.txt?ref=main",
+    "html_url": "https://github.com/sanketpradhan460-pixel/Cropic/blob/main/requirements.txt",
+    "git_url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/blobs/bd5e626af34875d5757d6930442a76da16e6599c",
+    "download_url": "https://raw.githubusercontent.com/sanketpradhan460-pixel/Cropic/main/requirements.txt",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/requirements.txt?ref=main",
+      "git": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/blobs/bd5e626af34875d5757d6930442a76da16e6599c",
+      "html": "https://github.com/sanketpradhan460-pixel/Cropic/blob/main/requirements.txt"
+    }
+  },
+  {
+    "name": "screenshots",
+    "path": "screenshots",
+    "sha": "a93ec4742a946c1f2a6bc994f5a7b9c796314dd3",
+    "size": 0,
+    "url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/screenshots?ref=main",
+    "html_url": "https://github.com/sanketpradhan460-pixel/Cropic/tree/main/screenshots",
+    "git_url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/trees/a93ec4742a946c1f2a6bc994f5a7b9c796314dd3",
+    "download_url": null,
+    "type": "dir",
+    "_links": {
+      "self": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/screenshots?ref=main",
+      "git": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/trees/a93ec4742a946c1f2a6bc994f5a7b9c796314dd3",
+      "html": "https://github.com/sanketpradhan460-pixel/Cropic/tree/main/screenshots"
+    }
+  },
+  {
+    "name": "train_inception.py",
+    "path": "train_inception.py",
+    "sha": "9ec42a595f3f8e3d12669e3656ebc32b50839e09",
+    "size": 13376,
+    "url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/train_inception.py?ref=main",
+    "html_url": "https://github.com/sanketpradhan460-pixel/Cropic/blob/main/train_inception.py",
+    "git_url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/blobs/9ec42a595f3f8e3d12669e3656ebc32b50839e09",
+    "download_url": "https://raw.githubusercontent.com/sanketpradhan460-pixel/Cropic/main/train_inception.py",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/train_inception.py?ref=main",
+      "git": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/blobs/9ec42a595f3f8e3d12669e3656ebc32b50839e09",
+      "html": "https://github.com/sanketpradhan460-pixel/Cropic/blob/main/train_inception.py"
+    }
+  },
+  {
+    "name": "vercel.json",
+    "path": "vercel.json",
+    "sha": "006d0e3bc9589a64dff4eafc7fc4aa475297bb7e",
+    "size": 305,
+    "url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/vercel.json?ref=main",
+    "html_url": "https://github.com/sanketpradhan460-pixel/Cropic/blob/main/vercel.json",
+    "git_url": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/blobs/006d0e3bc9589a64dff4eafc7fc4aa475297bb7e",
+    "download_url": "https://raw.githubusercontent.com/sanketpradhan460-pixel/Cropic/main/vercel.json",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/contents/vercel.json?ref=main",
+      "git": "https://api.github.com/repos/sanketpradhan460-pixel/Cropic/git/blobs/006d0e3bc9589a64dff4eafc7fc4aa475297bb7e",
+      "html": "https://github.com/sanketpradhan460-pixel/Cropic/blob/main/vercel.json"
+    }
+  }
+]
