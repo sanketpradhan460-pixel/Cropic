@@ -264,3 +264,46 @@ class CropSathiFarmerWorkflowTests(TestCase):
                 self.assertFalse(third.cached)
 
         reload_model_cache()
+
+    def test_ai_mentor_multilingual_history_and_community_dm_room(self):
+        # Guest homepage sets CSRF cookie so POST /api/mentor/ works without login
+        home_resp = self.client.get("/")
+        self.assertIn("csrftoken", home_resp.cookies)
+
+        # "Which scheme can help me?" must NOT trigger the "hi" substring greeting bug
+        scheme_resp = self.client.post(
+            reverse("api_mentor"),
+            data='{"message": "Which scheme can help me?", "language": "hi"}',
+            content_type="application/json",
+        )
+        self.assertEqual(scheme_resp.status_code, 200)
+        self.assertIn("पीएम-किसान", scheme_resp.json()["reply"])
+
+        # Guest AI mentor history is persisted in session and visible on GET /api/mentor/ and /chatbot/
+        hist_resp = self.client.get(reverse("api_mentor"))
+        self.assertEqual(hist_resp.status_code, 200)
+        self.assertEqual(len(hist_resp.json()["history"]), 1)
+
+        # Approved farmers can open and track DM rooms even before sending messages
+        u1 = AuthUser.objects.create_user(username="c1@ex.com", email="c1@ex.com", password="StrongPassword#2026")
+        f1 = FarmerProfile.objects.create(
+            user=u1, full_name="Chat One", phone="9333333333", district="Nadia",
+            verification_status=FarmerProfile.STATUS_APPROVED,
+        )
+        u2 = AuthUser.objects.create_user(username="c2@ex.com", email="c2@ex.com", password="StrongPassword#2026")
+        f2 = FarmerProfile.objects.create(
+            user=u2, full_name="Chat Two", phone="9444444444", district="Nadia",
+            verification_status=FarmerProfile.STATUS_APPROVED,
+        )
+        self.client.force_login(u1)
+        dm_resp = self.client.post(
+            reverse("api_community"),
+            data=f'{{"action": "start_dm", "farmer_code": "{f2.farmer_code}"}}',
+            content_type="application/json",
+        )
+        self.assertEqual(dm_resp.status_code, 200)
+        room_id = dm_resp.json()["room_id"]
+        room_get = self.client.get(reverse("api_community") + f"?room={room_id}")
+        self.assertEqual(room_get.status_code, 200)
+        self.assertEqual(room_get.json()["current_room_title"], f2.full_name)
+        self.assertTrue(any(r["room_id"] == room_id for r in room_get.json()["dm_rooms"]))

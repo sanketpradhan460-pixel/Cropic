@@ -3,8 +3,8 @@
 
 {% block content %}
 <section id="about">
-  <h2>Agricultural Resources &amp; Market Portals</h2>
-  <p class="sub">Official mandi price portals, government schemes, helpline numbers, and published disease guidance.</p>
+  <h2 data-i="rsTitle">Agricultural Resources &amp; Market Portals</h2>
+  <p class="sub" data-i="rsSub">Official mandi price portals, government schemes, helpline numbers, and published disease guidance.</p>
 
   <div class="grid cc" style="margin-bottom:24px">
     <div class="card">
@@ -29,14 +29,14 @@
 
   <form method="get" class="row" style="margin-bottom:16px">
     <select name="crop">
-      <option value="">All crops</option>
+      <option value="" data-i="mpAll">All crops</option>
       {% for c in crops %}
         <option value="{{ c.slug }}" {% if selected_crop == c.slug %}selected{% endif %}>{{ c.name }}</option>
       {% endfor %}
     </select>
-    <button type="submit" class="btn o sm">Filter</button>
+    <button type="submit" class="btn o sm" data-i="mpFilter">Filter</button>
     {% if selected_crop %}
-      <a href="{% url 'resources' %}" class="btn o sm">Clear</a>
+      <a href="{% url 'resources' %}" class="btn o sm" data-i="mpReset">Clear</a>
     {% endif %}
   </form>
 

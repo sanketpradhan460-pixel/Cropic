@@ -3,8 +3,8 @@
 
 {% block content %}
 <section style="max-width:660px;margin:0 auto">
-  <h2>Farmer Registration</h2>
-  <p class="sub">Create your CropSathi account. New registrations are reviewed and approved by an administrator before login is enabled.</p>
+  <h2 data-i="rgTitle">Farmer Registration</h2>
+  <p class="sub" data-i="rgSub">Create your CropSathi account. New registrations are reviewed and approved by an administrator before login is enabled.</p>
 
   <div class="card cc">
     <form method="post" action="{% url 'register' %}" enctype="multipart/form-data">
@@ -99,8 +99,8 @@
       </div>
 
       <div class="row" style="margin-top:18px">
-        <button type="submit" class="btn">Submit for Verification</button>
-        <a href="{% url 'login' %}" class="btn o">Already approved? Sign in</a>
+        <button type="submit" class="btn" data-i="rgBtn">Submit for Verification</button>
+        <a href="{% url 'login' %}" class="btn o" data-i="dSign">Already approved? Sign in</a>
       </div>
     </form>
   </div>

@@ -3,8 +3,8 @@
 
 {% block content %}
 <section style="max-width:780px;margin:0 auto">
-  <h2>Farmer Feedback &amp; Support</h2>
-  <p class="sub">Share feedback or request assistance from the CropSathi support team.</p>
+  <h2 data-i="fbTitle">Farmer Feedback &amp; Support</h2>
+  <p class="sub" data-i="fbSub">Share feedback or request assistance from the CropSathi support team.</p>
 
   <div class="card cc" style="margin-bottom:24px">
     <form method="post" action="{% url 'farmer_feedback' %}">
@@ -30,7 +30,7 @@
       <textarea id="additional_comments" name="additional_comments" rows="4" class="form-field" required placeholder="Describe your feedback or issue..."></textarea>
 
       <div class="row" style="margin-top:16px">
-        <button type="submit" class="btn">Submit Message</button>
+        <button type="submit" class="btn" data-i="fbBtn">Submit Message</button>
       </div>
     </form>
   </div>

@@ -3,8 +3,8 @@
 
 {% block content %}
 <section>
-  <h2>Crop Disease Detection</h2>
-  <p class="sub">Upload a clear daylight leaf photograph. Predictions are powered by the server Inception CNN model and saved to your history.</p>
+  <h2 data-i="cdTitle">Crop Disease Detection</h2>
+  <p class="sub" data-i="cdSub">Upload a clear daylight leaf photograph. Predictions are powered by the server Inception CNN model and saved to your history.</p>
 
   <div class="diag cc">
     <div class="card">
@@ -12,7 +12,7 @@
         {% csrf_token %}
         <div class="row" style="justify-content:space-between">
           <div>
-            <label for="crop" style="margin-top:0">Crop</label>
+            <label for="crop" style="margin-top:0" data-i="cdCrop">Crop</label>
             <select id="crop" name="crop">
               {% for c in crops %}
                 <option value="{{ c.name }}" {% if farmer.primary_crop|lower == c.name|lower %}selected{% endif %}>{{ c.name }}</option>
@@ -20,21 +20,21 @@
             </select>
           </div>
           {% if inference_status.inference_ready %}
-            <span class="pill g">Inception CNN Ready</span>
+            <span class="pill g" data-i="engReady">Engine: Inception CNN (server)</span>
           {% else %}
-            <span class="pill y">Prediction Service Unavailable</span>
+            <span class="pill y" data-i="engUnavail">Prediction service unavailable</span>
           {% endif %}
         </div>
 
         <label class="drop" for="leafInput" style="margin-top:14px">
           <input type="file" id="leafInput" name="image" accept="image/*" capture="environment" hidden required>
-          <span id="leafHint">Tap to choose or capture a leaf photo (JPG / PNG / WebP, max 5 MB)</span>
+          <span id="leafHint" data-i="cdTap">Tap to choose or capture a leaf photo (JPG / PNG / WebP, max 5 MB)</span>
           <img id="leafPrev" alt="Preview" hidden>
         </label>
 
         <div class="row" style="margin-top:14px">
-          <button type="submit" class="btn">Analyze Leaf</button>
-          <a href="{% url 'my_predictions' %}" class="btn o">My Prediction History</a>
+          <button type="submit" class="btn" data-i="cdBtn">Analyze Leaf</button>
+          <a href="{% url 'my_predictions' %}" class="btn o" data-i="cdHist">My Prediction History</a>
         </div>
       </form>
 
@@ -63,6 +63,7 @@
           <p><b>🔍 Symptoms:</b> {{ prediction_record.care_tips }}</p>
           <p><b>💊 Guidance:</b> {{ prediction_record.pesticide_suggestions }}</p>
           <p><b>🛡️ Prevention:</b> {{ prediction_record.growth_tips }}</p>
+          <p><button type="button" class="btn sm" id="cdSpeak" data-i="btnListen">🔊 Listen</button></p>
           {% if outcome.top_predictions|length > 1 %}
             <hr style="border:0;border-top:1px solid var(--bd)">
             <b>Top 3 Model Candidates</b>
@@ -104,6 +105,14 @@
         document.getElementById("leafHint").hidden = true;
       };
       r.readAsDataURL(f);
+    };
+  }
+  var cdSpeak = document.getElementById("cdSpeak");
+  if(cdSpeak){
+    cdSpeak.onclick = function(){
+      if(window.csSpeakText){
+        window.csSpeakText("{{ prediction_record.predicted_disease|escapejs }}. {{ prediction_record.pesticide_suggestions|escapejs }}");
+      }
     };
   }
 </script>

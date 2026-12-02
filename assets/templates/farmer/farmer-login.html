@@ -3,8 +3,8 @@
 
 {% block content %}
 <section style="max-width:460px;margin:0 auto">
-  <h2>Farmer Sign In</h2>
-  <p class="sub">Sign in with your registered email or Farmer ID (CS-XXXXXX). Approved accounts only.</p>
+  <h2 data-i="lgTitle">Farmer Sign In</h2>
+  <p class="sub" data-i="lgSub">Sign in with your registered email or Farmer ID (CS-XXXXXX). Approved accounts only.</p>
 
   {% if status_banner == 'pending' %}
     <div class="alert"><strong>Verification Pending:</strong> Your account is awaiting administrator review.</div>
@@ -18,14 +18,14 @@
     <form method="post" action="{% url 'login' %}">
       {% csrf_token %}
       <input type="hidden" name="next" value="{{ next|default:'/' }}">
-      <label for="email">Email or Farmer ID</label>
+      <label for="email" data-i="lgId">Email or Farmer ID</label>
       <input type="text" id="email" name="email" class="form-field" required value="{{ email|default:'' }}" placeholder="farmer@example.com or CS-XXXXXX">
 
-      <label for="password">Password</label>
+      <label for="password" data-i="lgPw">Password</label>
       <input type="password" id="password" name="password" class="form-field" required>
 
       <div class="row" style="margin-top:18px">
-        <button type="submit" class="btn" style="flex:1">Sign In</button>
+        <button type="submit" class="btn" style="flex:1" data-i="lgBtn">Sign In</button>
       </div>
     </form>
     <hr style="border:0;border-top:1px solid var(--bd);margin:16px 0">

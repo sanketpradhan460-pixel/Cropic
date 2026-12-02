@@ -311,8 +311,23 @@
     var m = document.cookie.match(new RegExp("(^| )" + name + "=([^;]+)"));
     return m ? decodeURIComponent(m[2]) : "";
   }
-  var csrf = getCookie("csrftoken");
+  function escHtml(s){
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+  function t(k, f){
+    return window.csT ? window.csT(k, f) : (f || k);
+  }
+  function speakText(txt){
+    if(window.csSpeakText){ window.csSpeakText(txt); }
+  }
+
   var isApproved = {{ approved_profile|yesno:"true,false" }};
+  var farmerCode = "{{ approved_profile.farmer_code|default:''|escapejs }}";
 
   // Phone show/hide toggle
   var mbToggle = document.getElementById("mbToggle");
@@ -326,32 +341,9 @@
     };
   }
 
-  // Multilingual dictionary (subset of UI keys)
-  var LANG_TEXT = {
-    en: {h1a:"Photograph the leaf.", h1b:"Know the disease.", cta:"Start diagnosis", dtT:"Diagnose a leaf", dtS:"Choose the crop, add a photo, press Analyze.", aiT:"AI Mentor", cT:"Community", sT:"Government schemes", mkT:"Prices & Market", uT:"How to use"},
-    bn: {h1a:"পাতার ছবি তুলুন।", h1b:"রোগ জানুন।", cta:"রোগ পরীক্ষা শুরু করুন", dtT:"পাতা পরীক্ষা করুন", dtS:"ফসল বাছুন, ছবি দিন, বিশ্লেষণ চাপুন।", aiT:"এআই পরামর্শদাতা", cT:"কমিউনিটি", sT:"সরকারি প্রকল্প", mkT:"বাজারদর", uT:"কীভাবে ব্যবহার করবেন"},
-    hi: {h1a:"पत्ती की फोटो लें।", h1b:"रोग पहचानें।", cta:"जांच शुरू करें", dtT:"पत्ती की जांच करें", dtS:"फसल चुनें, फोटो जोड़ें, जांच दबाएं।", aiT:"एआई सलाहकार", cT:"समुदाय", sT:"सरकारी योजनाएं", mkT:"बाजार भाव", uT:"कैसे उपयोग करें"},
-    mr: {h1a:"पानाचा फोटो काढा.", h1b:"रोग ओळखा.", cta:"तपासणी सुरू करा", dtT:"पानाची तपासणी करा", dtS:"पीक निवडा, फोटो जोडा, तपासा दाबा.", aiT:"एआय सल्लागार", cT:"समुदाय", sT:"सरकारी योजना", mkT:"बाजार", uT:"कसे वापरावे"},
-    kn: {h1a:"ಎಲೆಯ ಫೋಟೋ ತೆಗೆಯಿರಿ.", h1b:"ರೋಗ ಗುರುತಿಸಿ.", cta:"ಪತ್ತೆ ಪ್ರಾರಂಭಿಸಿ", dtT:"ಎಲೆಯನ್ನು ಪರೀಕ್ಷಿಸಿ", dtS:"ಬೆಳೆ ಆಯ್ಕೆ ಮಾಡಿ, ಫೋಟೋ ಸೇರಿಸಿ, ವಿಶ್ಲೇಷಿಸಿ ಒತ್ತಿ.", aiT:"ಎಐ ಸಲಹೆಗಾರ", cT:"ಸಮುದಾಯ", sT:"ಸರ್ಕಾರಿ ಯೋಜನೆಗಳು", mkT:"ಮಾರುಕಟ್ಟೆ", uT:"ಹೇಗೆ ಬಳಸುವುದು"}
-  };
-  var LANG_BCP = {en:"en-IN", bn:"bn-IN", hi:"hi-IN", mr:"mr-IN", kn:"kn-IN"};
-  window.csApplyLanguage = function(lang){
-    var dict = LANG_TEXT[lang] || LANG_TEXT.en;
-    document.documentElement.lang = lang;
-    Object.keys(dict).forEach(function(k){
-      document.querySelectorAll('[data-i="' + k + '"]').forEach(function(el){
-        el.textContent = dict[k];
-      });
-    });
-  };
-  window.csApplyLanguage(localStorage.getItem("cs_lang") || "en");
-
-  function speakText(txt){
-    if(!window.speechSynthesis || !txt) return;
-    speechSynthesis.cancel();
-    var u = new SpeechSynthesisUtterance(String(txt));
-    u.lang = LANG_BCP[localStorage.getItem("cs_lang") || "en"] || "en-IN";
-    speechSynthesis.speak(u);
+  // Re-apply active language after page controls are ready (updates chips data-q & placeholders)
+  if(window.csApplyLanguage && window.csGetLang){
+    window.csApplyLanguage(window.csGetLang());
   }
 
   // Leaf upload & server diagnose
@@ -383,7 +375,7 @@
       }
       var f = leafFile.files[0];
       if(!f){
-        diagOut.innerHTML = '<div class="alert">Please select or capture a leaf photo first.</div>';
+        diagOut.innerHTML = '<div class="alert">' + escHtml(t("dh", "Please select or capture a leaf photo first.")) + '</div>';
         return;
       }
       btnAnalyze.disabled = true;
@@ -394,23 +386,23 @@
       try {
         var res = await fetch("/api/diagnose/", {
           method: "POST",
-          headers: {"X-CSRFToken": csrf},
+          headers: {"X-CSRFToken": getCookie("csrftoken")},
           body: fd
         });
         var data = await res.json();
         if(!res.ok || !data.available){
-          var warnHtml = (data.quality_warnings || []).map(function(w){ return '<div class="alert">' + w + '</div>'; }).join("");
-          diagOut.innerHTML = warnHtml + '<div class="alert err-box"><strong>Service Notice:</strong> ' + (data.error || "Prediction service unavailable.") + '</div>';
+          var warnHtml = (data.quality_warnings || []).map(function(w){ return '<div class="alert">' + escHtml(w) + '</div>'; }).join("");
+          diagOut.innerHTML = warnHtml + '<div class="alert err-box"><strong>Service Notice:</strong> ' + escHtml(data.error || "Prediction service unavailable.") + '</div>';
           return;
         }
         var html = "";
-        (data.quality_warnings || []).forEach(function(w){ html += '<div class="alert">' + w + '</div>'; });
-        html += '<div class="row"><b style="font-size:21px">' + data.predicted_disease + '</b><span class="pill g">' + data.confidence_pct + '%</span></div>';
-        html += '<div class="bar" style="margin:8px 0"><i style="width:' + data.confidence_pct + '%"></i></div>';
-        if(data.symptoms){ html += '<p><b>🔍 Symptoms:</b> ' + data.symptoms + '</p>'; }
-        if(data.treatment){ html += '<p><b>💊 Guidance:</b> ' + data.treatment + '</p>'; }
-        if(data.prevention){ html += '<p><b>🛡️ Prevention:</b> ' + data.prevention + '</p>'; }
-        html += '<div class="row"><button type="button" class="btn sm" id="diagSpeak">🔊 Listen</button><a class="btn o sm" href="/my-predictions/">View history</a><a class="btn o sm" href="tel:18001801551">📞 Kisan Call Centre</a></div>';
+        (data.quality_warnings || []).forEach(function(w){ html += '<div class="alert">' + escHtml(w) + '</div>'; });
+        html += '<div class="row"><b style="font-size:21px">' + escHtml(data.predicted_disease) + '</b><span class="pill g">' + escHtml(data.confidence_pct) + '%</span></div>';
+        html += '<div class="bar" style="margin:8px 0"><i style="width:' + Number(data.confidence_pct || 0) + '%"></i></div>';
+        if(data.symptoms){ html += '<p><b>🔍 Symptoms:</b> ' + escHtml(data.symptoms) + '</p>'; }
+        if(data.treatment){ html += '<p><b>💊 Guidance:</b> ' + escHtml(data.treatment) + '</p>'; }
+        if(data.prevention){ html += '<p><b>🛡️ Prevention:</b> ' + escHtml(data.prevention) + '</p>'; }
+        html += '<div class="row"><button type="button" class="btn sm" id="diagSpeak">' + escHtml(t("btnListen", "🔊 Listen")) + '</button><a class="btn o sm" href="/my-predictions/">' + escHtml(t("dPreds", "View history")) + '</a><a class="btn o sm" href="tel:18001801551">📞 Kisan Call Centre</a></div>';
         diagOut.innerHTML = html;
         var ds = document.getElementById("diagSpeak");
         if(ds){ ds.onclick = function(){ speakText(data.predicted_disease + ". " + (data.treatment || "")); }; }
@@ -422,22 +414,36 @@
     };
   }
 
-  // AI Mentor chat
+  // AI Mentor chat + multilingual voice assistant
   var aiMessages = document.getElementById("aiMessages");
   var aiInput = document.getElementById("aiInput");
   var aiSend = document.getElementById("aiSend");
+  var aiMic = document.getElementById("aiMic");
+  var aiAutoVoice = document.getElementById("aiAutoVoice");
+  if(aiAutoVoice){
+    aiAutoVoice.checked = localStorage.getItem("cs_auto_voice") === "1";
+    aiAutoVoice.onchange = function(){
+      localStorage.setItem("cs_auto_voice", aiAutoVoice.checked ? "1" : "0");
+    };
+  }
+  if(aiMessages){
+    aiMessages.scrollTop = aiMessages.scrollHeight;
+  }
 
   function appendAiBubble(text, isMe, meta){
     var div = document.createElement("div");
     div.className = "b" + (isMe ? " me" : "");
     var now = new Date().toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
     if(isMe){
-      div.innerHTML = '<span style="white-space:pre-wrap"></span><span class="tm">' + now + ' ✓✓</span>';
+      div.innerHTML = '<span style="white-space:pre-wrap"></span><span class="tm">' + escHtml(now) + ' ✓✓</span>';
       div.querySelector("span").textContent = text;
     } else {
-      div.innerHTML = '<span class="n" style="color:#d946ef">🤖 CropSathi AI' + (meta ? ' · ' + meta : '') + '</span><span class="txt" style="white-space:pre-wrap"></span><span class="tm"><a href="#" class="ai-speak">🔊</a> ' + now + '</span>';
+      div.innerHTML = '<span class="n" style="color:#d946ef">🤖 CropSathi AI' + (meta ? ' · ' + escHtml(meta) : '') + '</span><span class="txt" style="white-space:pre-wrap"></span><span class="tm"><a href="#" class="ai-speak">🔊</a> ' + escHtml(now) + '</span>';
       div.querySelector(".txt").textContent = text;
-      div.querySelector(".ai-speak").onclick = function(e){ e.preventDefault(); speakText(text); };
+      div.querySelector(".ai-speak").onclick = function(e){
+        e.preventDefault();
+        speakText(div.querySelector(".txt").textContent);
+      };
     }
     aiMessages.appendChild(div);
     aiMessages.scrollTop = aiMessages.scrollHeight;
@@ -447,16 +453,28 @@
     q = (q || "").trim();
     if(!q) return;
     appendAiBubble(q, true);
+    if(aiSend) aiSend.disabled = true;
+    var activeLang = window.csGetLang ? window.csGetLang() : (localStorage.getItem("cs_lang") || "en");
     try {
       var res = await fetch("/api/mentor/", {
         method: "POST",
-        headers: {"Content-Type": "application/json", "X-CSRFToken": csrf},
-        body: JSON.stringify({message: q, language: localStorage.getItem("cs_lang") || "en"})
+        headers: {"Content-Type": "application/json", "X-CSRFToken": getCookie("csrftoken")},
+        body: JSON.stringify({message: q, language: activeLang})
       });
       var data = await res.json();
-      appendAiBubble(data.reply || data.error || "Unable to respond right now.", false, data.source === "perplexity_ai" ? "Perplexity AI" : "Knowledge Base");
+      if(!res.ok){
+        appendAiBubble(data.error || "Unable to respond right now.", false);
+        return;
+      }
+      var replyText = data.reply || "Unable to respond right now.";
+      appendAiBubble(replyText, false, data.source === "perplexity_ai" ? "Perplexity AI" : "Knowledge Base");
+      if(aiAutoVoice && aiAutoVoice.checked){
+        speakText(replyText);
+      }
     } catch(e){
       appendAiBubble("Network error contacting AI Mentor.", false);
+    } finally {
+      if(aiSend) aiSend.disabled = false;
     }
   }
   if(aiSend){
@@ -466,48 +484,117 @@
   document.querySelectorAll("#aiChips button").forEach(function(btn){
     btn.onclick = function(){ sendMentorQuery(btn.dataset.q || btn.textContent); };
   });
-  document.querySelectorAll(".ai-speak").forEach(function(a){
-    a.onclick = function(e){ e.preventDefault(); speakText(a.dataset.text || ""); };
+  document.querySelectorAll("#aiMessages .ai-speak").forEach(function(a){
+    a.onclick = function(e){
+      e.preventDefault();
+      var bubble = a.closest(".b");
+      var txtEl = bubble ? bubble.querySelector(".txt") : null;
+      speakText(txtEl ? txtEl.textContent : (a.dataset.text || ""));
+    };
   });
 
+  // Voice input (SpeechRecognition) synced to selected language
+  var SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var activeRec = null;
+  if(aiMic){
+    if(!SpeechRec){
+      aiMic.style.display = "none";
+    } else {
+      aiMic.onclick = function(){
+        if(activeRec){
+          try { activeRec.stop(); } catch(e){}
+          return;
+        }
+        var rec = new SpeechRec();
+        activeRec = rec;
+        rec.lang = window.csGetBcp ? window.csGetBcp() : "en-IN";
+        rec.interimResults = false;
+        rec.maxAlternatives = 1;
+        aiMic.textContent = "⏹";
+        if(aiInput){ aiInput.placeholder = t("aiListening", "Listening..."); }
+        rec.onresult = function(ev){
+          var transcript = ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : "";
+          if(transcript){
+            aiInput.value = transcript;
+            aiSend.click();
+          }
+        };
+        rec.onerror = function(){
+          activeRec = null;
+          aiMic.textContent = "🎤";
+          if(aiInput){ aiInput.placeholder = t("ask", "Type your question"); }
+        };
+        rec.onend = function(){
+          activeRec = null;
+          aiMic.textContent = "🎤";
+          if(aiInput){ aiInput.placeholder = t("ask", "Type your question"); }
+        };
+        rec.start();
+      };
+      document.addEventListener("cs:languagechange", function(){
+        if(activeRec){
+          try { activeRec.stop(); } catch(e){}
+        }
+      });
+    }
+  }
+
   // Community chat (approved farmers)
-  var currentRoom = null;
-  async function loadCommunity(room){
-    if(!isApproved) return;
-    var url = "/api/community/" + (room ? ("?room=" + encodeURIComponent(room)) : "");
-    var res = await fetch(url);
-    if(!res.ok) return;
-    var data = await res.json();
+  var commRoomKey = farmerCode ? ("cs_comm_room_" + farmerCode) : "cs_comm_room";
+  var currentRoom = localStorage.getItem(commRoomKey) || null;
+  var lastCommunityData = null;
+
+  function renderCommunity(data, scrollToBottom){
+    lastCommunityData = data;
     currentRoom = data.current_room;
+    localStorage.setItem(commRoomKey, currentRoom);
+
+    var titleEl = document.getElementById("commRoomTitle");
+    var subEl = document.getElementById("commRoomSub");
+    if(titleEl){
+      titleEl.textContent = (currentRoom === data.default_room) ? t("cVGroup", "Village Group") : (data.current_room_title || t("cVGroup", "Village Group"));
+    }
+    if(subEl && data.current_room_sub){
+      subEl.textContent = data.current_room_sub;
+    }
+
     var cl = document.getElementById("commList");
-    var html = '<div class="sec">Chats</div>';
-    html += '<div class="ci' + (currentRoom === data.default_room ? ' on' : '') + '" data-room="' + data.default_room + '" data-title="Village Group"><div class="av s">👥</div><div><b>Village Group</b><span>Your district</span></div></div>';
+    var html = '<div class="sec">' + escHtml(t("cChats", "Chats")) + '</div>';
+    html += '<div class="ci' + (currentRoom === data.default_room ? ' on' : '') + '" data-room="' + escHtml(data.default_room) + '" data-title="' + escHtml(t("cVGroup", "Village Group")) + '"><div class="av s">👥</div><div><b>' + escHtml(t("cVGroup", "Village Group")) + '</b><span>' + escHtml(t("cYourDist", "Your district")) + '</span></div></div>';
     (data.dm_rooms || []).forEach(function(r){
-      html += '<div class="ci' + (currentRoom === r.room_id ? ' on' : '') + '" data-room="' + r.room_id + '" data-title="' + r.name + '"><div class="av s">' + r.name.charAt(0).toUpperCase() + '</div><div><b>' + r.name + '</b><span>' + r.sub + '</span></div></div>';
+      html += '<div class="ci' + (currentRoom === r.room_id ? ' on' : '') + '" data-room="' + escHtml(r.room_id) + '" data-title="' + escHtml(r.name) + '"><div class="av s">' + escHtml((r.name || "?").charAt(0).toUpperCase()) + '</div><div><b>' + escHtml(r.name) + '</b><span>' + escHtml(r.sub) + '</span></div></div>';
     });
-    html += '<div class="sec">Nearby approved farmers (' + (data.nearby_farmers || []).length + ')</div>';
+    html += '<div class="sec">' + escHtml(t("cNearby", "Nearby approved farmers")) + ' (' + (data.nearby_farmers || []).length + ')</div>';
     (data.nearby_farmers || []).forEach(function(f){
-      html += '<div class="ci" data-dm="' + f.farmer_code + '"><div class="av s">' + f.full_name.charAt(0).toUpperCase() + '</div><div><b>' + f.full_name + '</b><span>' + f.farmer_code + ' · ' + f.primary_crop + '</span></div></div>';
+      html += '<div class="ci" data-dm="' + escHtml(f.farmer_code) + '"><div class="av s">' + escHtml((f.full_name || "?").charAt(0).toUpperCase()) + '</div><div><b>' + escHtml(f.full_name) + '</b><span>' + escHtml(f.farmer_code) + ' · ' + escHtml(f.primary_crop) + '</span></div></div>';
     });
     cl.innerHTML = html;
 
     cl.querySelectorAll(".ci").forEach(function(el){
       el.onclick = async function(){
+        var errEl = document.getElementById("commErr");
+        if(errEl) errEl.textContent = "";
         if(el.dataset.dm){
-          var r2 = await fetch("/api/community/", {
-            method: "POST",
-            headers: {"Content-Type": "application/json", "X-CSRFToken": csrf},
-            body: JSON.stringify({action: "start_dm", farmer_code: el.dataset.dm})
-          });
-          var d2 = await r2.json();
-          if(r2.ok){
-            document.getElementById("commRoomTitle").textContent = d2.peer.full_name;
-            document.getElementById("commRoomSub").textContent = d2.peer.farmer_code;
-            document.getElementById("waBox").classList.add("open");
-            loadCommunity(d2.room_id);
+          try {
+            var r2 = await fetch("/api/community/", {
+              method: "POST",
+              headers: {"Content-Type": "application/json", "X-CSRFToken": getCookie("csrftoken")},
+              body: JSON.stringify({action: "start_dm", farmer_code: el.dataset.dm})
+            });
+            var d2 = await r2.json();
+            if(r2.ok){
+              document.getElementById("commRoomTitle").textContent = d2.peer.full_name;
+              document.getElementById("commRoomSub").textContent = d2.peer.farmer_code;
+              document.getElementById("waBox").classList.add("open");
+              loadCommunity(d2.room_id);
+            } else if(errEl){
+              errEl.textContent = d2.error || "Could not open chat.";
+            }
+          } catch(e){
+            if(errEl) errEl.textContent = "Network error opening chat.";
           }
         } else {
-          document.getElementById("commRoomTitle").textContent = el.dataset.title || "Village Group";
+          document.getElementById("commRoomTitle").textContent = el.dataset.title || t("cVGroup", "Village Group");
           document.getElementById("waBox").classList.add("open");
           loadCommunity(el.dataset.room);
         }
@@ -515,31 +602,84 @@
     });
 
     var msgsBox = document.getElementById("commMsgs");
+    var wasNearBottom = (msgsBox.scrollHeight - msgsBox.scrollTop - msgsBox.clientHeight) < 60;
     if(!(data.messages || []).length){
-      msgsBox.innerHTML = '<div style="text-align:center;color:var(--mu);margin-top:20px">No messages yet. Say hello!</div>';
+      msgsBox.innerHTML = '<div style="text-align:center;color:var(--mu);margin-top:20px">' + escHtml(t("cNoMsgs", "No messages yet. Say hello!")) + '</div>';
     } else {
       msgsBox.innerHTML = data.messages.map(function(m){
-        return '<div class="b' + (m.is_me ? ' me' : '') + '">' + (m.is_me ? '' : '<span class="n" style="color:var(--t)">' + m.sender_name + '</span>') + m.message + '<span class="tm">' + m.created_at + (m.is_me ? ' ✓✓' : '') + '</span></div>';
+        return '<div class="b' + (m.is_me ? ' me' : '') + '">' + (m.is_me ? '' : '<span class="n" style="color:var(--t)">' + escHtml(m.sender_name) + '</span>') + '<span style="white-space:pre-wrap">' + escHtml(m.message) + '</span><span class="tm">' + escHtml(m.created_at) + (m.is_me ? ' ✓✓' : '') + '</span></div>';
       }).join("");
-      msgsBox.scrollTop = msgsBox.scrollHeight;
+      if(scrollToBottom || wasNearBottom){
+        msgsBox.scrollTop = msgsBox.scrollHeight;
+      }
     }
   }
+
+  async function loadCommunity(room, opts){
+    if(!isApproved) return;
+    opts = opts || {};
+    var targetRoom = room || currentRoom;
+    var url = "/api/community/" + (targetRoom ? ("?room=" + encodeURIComponent(targetRoom)) : "");
+    var errEl = document.getElementById("commErr");
+    try {
+      var res = await fetch(url);
+      if(!res.ok){
+        if(res.status === 403 || res.status === 404){
+          localStorage.removeItem(commRoomKey);
+          currentRoom = null;
+          if(targetRoom) return loadCommunity(null, opts);
+        }
+        if(!opts.silent && errEl){ errEl.textContent = "Could not load chat messages."; }
+        return;
+      }
+      var data = await res.json();
+      renderCommunity(data, !opts.silent);
+    } catch(e){
+      if(!opts.silent && errEl){ errEl.textContent = "Network error loading community chat."; }
+    }
+  }
+
   if(isApproved){
-    loadCommunity();
+    loadCommunity(currentRoom);
+    setInterval(function(){
+      if(!document.hidden){ loadCommunity(currentRoom, {silent: true}); }
+    }, 4000);
+    document.addEventListener("cs:languagechange", function(){
+      if(lastCommunityData){ renderCommunity(lastCommunityData, false); }
+    });
+
     var commSend = document.getElementById("commSend");
     var commInput = document.getElementById("commInput");
     var commBack = document.getElementById("commBack");
     if(commBack){ commBack.onclick = function(){ document.getElementById("waBox").classList.remove("open"); }; }
+
     async function sendCommMsg(){
       var txt = commInput.value.trim();
+      var errEl = document.getElementById("commErr");
+      if(errEl) errEl.textContent = "";
       if(!txt) return;
       commInput.value = "";
-      await fetch("/api/community/", {
-        method: "POST",
-        headers: {"Content-Type": "application/json", "X-CSRFToken": csrf},
-        body: JSON.stringify({action: "send", room_id: currentRoom, message: txt})
-      });
-      loadCommunity(currentRoom);
+      if(commSend) commSend.disabled = true;
+      try {
+        var res = await fetch("/api/community/", {
+          method: "POST",
+          headers: {"Content-Type": "application/json", "X-CSRFToken": getCookie("csrftoken")},
+          body: JSON.stringify({action: "send", room_id: currentRoom, message: txt})
+        });
+        if(!res.ok){
+          var d = {};
+          try { d = await res.json(); } catch(e){}
+          commInput.value = txt;
+          if(errEl) errEl.textContent = d.error || "Could not send message.";
+          return;
+        }
+        await loadCommunity(currentRoom);
+      } catch(e){
+        commInput.value = txt;
+        if(errEl) errEl.textContent = "Network error sending message.";
+      } finally {
+        if(commSend) commSend.disabled = false;
+      }
     }
     commSend.onclick = sendCommMsg;
     commInput.onkeydown = function(e){ if(e.key === "Enter") sendCommMsg(); };
@@ -548,17 +688,22 @@
       var errEl = document.getElementById("commErr");
       errEl.textContent = "";
       if(!code) return;
-      var r = await fetch("/api/community/", {
-        method: "POST",
-        headers: {"Content-Type": "application/json", "X-CSRFToken": csrf},
-        body: JSON.stringify({action: "start_dm", farmer_code: code})
-      });
-      var d = await r.json();
-      if(!r.ok){ errEl.textContent = d.error || "Farmer ID not found."; return; }
-      document.getElementById("commAddInput").value = "";
-      document.getElementById("commRoomTitle").textContent = d.peer.full_name;
-      document.getElementById("commRoomSub").textContent = d.peer.farmer_code;
-      loadCommunity(d.room_id);
+      try {
+        var r = await fetch("/api/community/", {
+          method: "POST",
+          headers: {"Content-Type": "application/json", "X-CSRFToken": getCookie("csrftoken")},
+          body: JSON.stringify({action: "start_dm", farmer_code: code})
+        });
+        var d = await r.json();
+        if(!r.ok){ errEl.textContent = d.error || "Farmer ID not found."; return; }
+        document.getElementById("commAddInput").value = "";
+        document.getElementById("commRoomTitle").textContent = d.peer.full_name;
+        document.getElementById("commRoomSub").textContent = d.peer.farmer_code;
+        document.getElementById("waBox").classList.add("open");
+        loadCommunity(d.room_id);
+      } catch(e){
+        errEl.textContent = "Network error adding farmer.";
+      }
     };
   }
 
@@ -570,25 +715,25 @@
     var data = await res.json();
     var avgRow = document.getElementById("mktAvgRow");
     if(!(data.averages || []).length){
-      avgRow.innerHTML = '<span class="sub">No listings yet. Approved farmers can post the first deal.</span>';
+      avgRow.innerHTML = '<span class="sub">' + escHtml(t("mAvgEmpty", "No listings yet. Approved farmers can post the first deal.")) + '</span>';
     } else {
       avgRow.innerHTML = data.averages.map(function(a){
-        return '<span class="pill g">' + a.item_name + ' · ₹' + Math.round(a.avg_price) + '/' + a.unit + ' · ' + a.listing_count + '</span>';
+        return '<span class="pill g">' + escHtml(a.item_name) + ' · ₹' + Math.round(a.avg_price) + '/' + escHtml(a.unit) + ' · ' + escHtml(a.listing_count) + '</span>';
       }).join("");
     }
     var icons = {crop:"🌾", seed:"🌱", bio:"♻️", chem:"🧪", other:"📦"};
     document.getElementById("mktGrid").innerHTML = (data.listings || []).map(function(x){
       return '<div class="card">' +
-        '<div class="row" style="justify-content:space-between"><b>' + (icons[x.category] || "📦") + ' ' + x.item_name + '</b>' + (x.category === "bio" ? '<span class="pill g">♻️</span>' : '') + '</div>' +
-        '<div style="font-size:24px;font-weight:800;color:var(--g)">₹' + x.price + ' <small style="font-size:13px;color:var(--mu)">/ ' + x.unit + '</small></div>' +
-        '<div>' + x.quantity + ' ' + x.unit + '</div>' +
-        '<div class="sub" style="margin:4px 0">Seller: ' + x.seller_name + ' (' + x.seller_code + ') · ' + x.district + '</div>' +
-        (x.is_mine ? '<button type="button" class="btn r sm" data-del="' + x.id + '">Remove</button>' : '') +
+        '<div class="row" style="justify-content:space-between"><b>' + (icons[x.category] || "📦") + ' ' + escHtml(x.item_name) + '</b>' + (x.category === "bio" ? '<span class="pill g">♻️</span>' : '') + '</div>' +
+        '<div style="font-size:24px;font-weight:800;color:var(--g)">₹' + escHtml(x.price) + ' <small style="font-size:13px;color:var(--mu)">/ ' + escHtml(x.unit) + '</small></div>' +
+        '<div>' + escHtml(x.quantity) + ' ' + escHtml(x.unit) + '</div>' +
+        '<div class="sub" style="margin:4px 0">Seller: ' + escHtml(x.seller_name) + ' (' + escHtml(x.seller_code) + ') · ' + escHtml(x.district) + '</div>' +
+        (x.is_mine ? '<button type="button" class="btn r sm" data-del="' + escHtml(x.id) + '">Remove</button>' : '') +
         '</div>';
     }).join("");
     document.querySelectorAll("#mktGrid [data-del]").forEach(function(btn){
       btn.onclick = async function(){
-        await fetch("/api/market/?id=" + btn.dataset.del, {method:"DELETE", headers:{"X-CSRFToken": csrf}});
+        await fetch("/api/market/?id=" + btn.dataset.del, {method:"DELETE", headers:{"X-CSRFToken": getCookie("csrftoken")}});
         loadMarket();
       };
     });
@@ -630,7 +775,7 @@
       };
       var res = await fetch("/api/market/", {
         method: "POST",
-        headers: {"Content-Type": "application/json", "X-CSRFToken": csrf},
+        headers: {"Content-Type": "application/json", "X-CSRFToken": getCookie("csrftoken")},
         body: JSON.stringify(payload)
       });
       var d = await res.json();

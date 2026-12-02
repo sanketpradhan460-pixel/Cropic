@@ -3,45 +3,70 @@
 
 {% block content %}
 <section style="max-width:780px;margin:0 auto">
-  <h2>AI Crop Mentor</h2>
-  <p class="sub">Ask questions about crop symptoms, soil nutrition, government schemes, or market portals.</p>
+  <h2 data-i="cbTitle">AI Crop Mentor</h2>
+  <p class="sub" data-i="cbSub">Ask questions about crop symptoms, soil nutrition, government schemes, or market portals.</p>
 
   <div class="wa one">
     <div class="pane r">
       <div class="ph">
         <div class="av s">🤖</div>
-        <div>CropSathi AI<small>Server-side advisory &amp; published knowledge base</small></div>
+        <div>CropSathi AI<small data-i="cbHeadSub">Server-side advisory &amp; published knowledge base</small></div>
       </div>
-      <div class="ms">
+      <div class="ms" id="cbMsgs">
         <div class="b">
           <span class="n" style="color:#d946ef">🤖 CropSathi AI</span>
-          Namaste! Describe your crop and symptoms, or ask about PM-KISAN, PMFBY, Agmarknet, or soil testing.
+          <span class="txt" style="white-space:pre-wrap" data-i="mHi">Namaste! I am your crop mentor. Tell me what you see on the plant.</span>
+          <span class="tm"><a href="#" class="cb-speak">🔊</a></span>
         </div>
         {% for c in conversations %}
           <div class="b me">
-            {{ c.user_message }}
-            <span class="tm">{{ c.created_at|date:"H:i" }} ✓✓</span>
+            <span style="white-space:pre-wrap">{{ c.user_message }}</span>
+            <span class="tm">{{ c.created_at }} ✓✓</span>
           </div>
           <div class="b">
             <span class="n" style="color:#d946ef">🤖 CropSathi AI ({{ c.source }})</span>
-            <span style="white-space:pre-wrap">{{ c.bot_response }}</span>
-            <span class="tm">{{ c.created_at|date:"H:i" }}</span>
+            <span class="txt" style="white-space:pre-wrap">{{ c.bot_response }}</span>
+            <span class="tm"><a href="#" class="cb-speak">🔊</a> {{ c.created_at }}</span>
           </div>
         {% endfor %}
       </div>
       <form method="post" action="{% url 'chatbot' %}" class="ib">
         {% csrf_token %}
-        <select name="language" style="width:auto">
+        <select name="language" id="cbLangSel" style="width:auto">
           <option value="en">EN</option>
-          <option value="bn">BN</option>
-          <option value="hi">HI</option>
-          <option value="mr">MR</option>
-          <option value="kn">KN</option>
+          <option value="bn">বাংলা</option>
+          <option value="hi">हिन्दी</option>
+          <option value="mr">मराठी</option>
+          <option value="kn">ಕನ್ನಡ</option>
         </select>
-        <input type="text" name="message" required placeholder="Type your agricultural question...">
+        <input type="text" name="message" required placeholder="Type your question" data-ph="ask">
         <button type="submit" class="sd">➤</button>
       </form>
     </div>
   </div>
 </section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function(){
+  var cbSel = document.getElementById("cbLangSel");
+  if(cbSel){
+    if(window.csGetLang){ cbSel.value = window.csGetLang(); }
+    cbSel.onchange = function(){
+      if(window.csApplyLanguage){ window.csApplyLanguage(cbSel.value); }
+    };
+  }
+  var cbMsgs = document.getElementById("cbMsgs");
+  if(cbMsgs){ cbMsgs.scrollTop = cbMsgs.scrollHeight; }
+  document.querySelectorAll(".cb-speak").forEach(function(a){
+    a.onclick = function(e){
+      e.preventDefault();
+      var b = a.closest(".b");
+      var txt = b && b.querySelector(".txt") ? b.querySelector(".txt").textContent : "";
+      if(window.csSpeakText && txt){ window.csSpeakText(txt); }
+    };
+  });
+})();
+</script>
 {% endblock %}
