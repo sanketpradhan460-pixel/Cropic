@@ -98,50 +98,50 @@
     </div>
     <nav class="sidebar-nav">
       <a href="{% url 'adminportal:dashboard' %}" class="{% if active_nav == 'dashboard' %}active{% endif %}">
-        <span>📊</span><span class="nav-label">Overview</span>
+        <span class="nav-label">Overview</span>
       </a>
       {% if can_verify %}
       <a href="{% url 'adminportal:registrations' %}" class="{% if active_nav == 'registrations' %}active{% endif %}">
-        <span>🪪</span><span class="nav-label">Registrations</span>
+        <span class="nav-label">Registrations</span>
         {% if pending_badge_count %}<span class="badge-pill">{{ pending_badge_count }}</span>{% endif %}
       </a>
       {% endif %}
       {% if can_verify or can_reports %}
       <a href="{% url 'adminportal:farmers' %}" class="{% if active_nav == 'farmers' %}active{% endif %}">
-        <span>👨‍🌾</span><span class="nav-label">Farmers</span>
+        <span class="nav-label">Farmers</span>
       </a>
       {% endif %}
       <a href="{% url 'adminportal:predictions' %}" class="{% if active_nav == 'predictions' %}active{% endif %}">
-        <span>🔬</span><span class="nav-label">Predictions</span>
+        <span class="nav-label">Predictions</span>
       </a>
       {% if can_content %}
       <a href="{% url 'adminportal:crops' %}" class="{% if active_nav == 'crops' %}active{% endif %}">
-        <span>🌾</span><span class="nav-label">Crops</span>
+        <span class="nav-label">Crops</span>
       </a>
       <a href="{% url 'adminportal:diseases' %}" class="{% if active_nav == 'diseases' %}active{% endif %}">
-        <span>🦠</span><span class="nav-label">Diseases KB</span>
+        <span class="nav-label">Diseases KB</span>
       </a>
       {% endif %}
       {% if can_content or can_verify %}
       <a href="{% url 'adminportal:feedback' %}" class="{% if active_nav == 'feedback' %}active{% endif %}">
-        <span>💬</span><span class="nav-label">Feedback</span>
+        <span class="nav-label">Feedback</span>
         {% if new_feedback_count %}<span class="badge-pill">{{ new_feedback_count }}</span>{% endif %}
       </a>
       {% endif %}
       {% if can_reports %}
       <a href="{% url 'adminportal:reports' %}" class="{% if active_nav == 'reports' %}active{% endif %}">
-        <span>📈</span><span class="nav-label">Reports</span>
+        <span class="nav-label">Reports</span>
       </a>
       {% endif %}
       <a href="{% url 'adminportal:activity' %}" class="{% if active_nav == 'activity' %}active{% endif %}">
-        <span>📜</span><span class="nav-label">Activity Log</span>
+        <span class="nav-label">Activity Log</span>
       </a>
       <a href="{% url 'adminportal:settings' %}" class="{% if active_nav == 'settings' %}active{% endif %}">
-        <span>⚙️</span><span class="nav-label">Settings</span>
+        <span class="nav-label">Settings</span>
       </a>
       <hr style="border-color:#ffffff22">
       <a href="{% url 'index' %}">
-        <span>🌱</span><span class="nav-label">Farmer Site ↗</span>
+        <span class="nav-label">Farmer Site ↗</span>
       </a>
     </nav>
   </aside>
@@ -149,7 +149,7 @@
   <div class="main-col">
     <header class="topbar">
       <div class="d-flex align-items-center gap-3">
-        <button type="button" class="btn btn-sm btn-outline-secondary d-lg-none" id="mobileMenuBtn">☰</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary d-lg-none" id="mobileMenuBtn">Menu</button>
         <div>
           <div style="font-size:12px;color:var(--muted)">{% block breadcrumb %}Admin Portal{% endblock %}</div>
           <h1 class="h5 mb-0 fw-bold">{% block page_title %}Dashboard{% endblock %}</h1>
@@ -161,7 +161,7 @@
             {{ pending_badge_count }} Pending Review
           </a>
         {% endif %}
-        <button type="button" class="btn btn-sm btn-outline-secondary" id="adminThemeBtn" title="Switch theme">🌓</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="adminThemeBtn" title="Switch theme">Theme</button>
         <span class="badge text-bg-light border">
           {{ request.user.username }} · {{ admin_roles|join:", "|default:"Staff" }}
         </span>

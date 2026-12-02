@@ -14,28 +14,28 @@
       </div>
       <div class="info">
         <b style="font-size:20px">{{ approved_profile.full_name }}</b>
-        <div>📍 {{ approved_profile.district }}{% if approved_profile.village %}, {{ approved_profile.village }}{% endif %} · {{ approved_profile.primary_crop|title }}</div>
+        <div>District: {{ approved_profile.district }}{% if approved_profile.village %}, {{ approved_profile.village }}{% endif %} · {{ approved_profile.primary_crop|title }}</div>
         <div>
-          📞 <span id="mbMask">{{ approved_profile.masked_phone }}</span>
+          Phone: <span id="mbMask">{{ approved_profile.masked_phone }}</span>
           <a href="#" id="mbToggle" style="color:var(--t);font-size:13px;margin-left:4px" data-full="{{ approved_profile.phone }}" data-mask="{{ approved_profile.masked_phone }}">show</a>
         </div>
         <div>
-          🪪 {{ approved_profile.id_type }} XXXX XXXX {{ approved_profile.id_last4|default:"----" }}
+          ID: {{ approved_profile.id_type }} XXXX XXXX {{ approved_profile.id_last4|default:"----" }}
           <span class="pill g" data-i="vY">Verified</span>
         </div>
-        <div>🆔 <span data-i="fid">Farmer ID</span>: <b>{{ approved_profile.farmer_code }}</b></div>
+        <div><span data-i="fid">Farmer ID</span>: <b>{{ approved_profile.farmer_code }}</b></div>
       </div>
       <div class="row" style="flex-direction:column;align-items:stretch">
-        <a class="btn" href="{% url 'detect_disease' %}">🔬 Detect Disease</a>
-        <a class="btn o" href="{% url 'my_predictions' %}">📋 My Predictions</a>
+        <a class="btn" href="{% url 'detect_disease' %}">Detect Disease</a>
+        <a class="btn o" href="{% url 'my_predictions' %}">My Predictions</a>
         <a class="btn o" href="{% url 'profile' %}" data-i="dEd">Edit</a>
         <form method="post" action="{% url 'log_out' %}" style="margin:0">
           {% csrf_token %}
-          <button type="submit" class="btn r" style="width:100%">🚪 Logout</button>
+          <button type="submit" class="btn r" style="width:100%">Logout</button>
         </form>
       </div>
     {% else %}
-      <div class="av">👤</div>
+      <div class="av">CS</div>
       <div class="info">
         <b style="font-size:18px" data-i="dSet">Set up your farmer profile</b>
         <div class="sub" style="margin:2px 0 0" data-i="dSub">Register for an approved Farmer ID to save leaf diagnoses, join village chat, and post market listings.</div>
@@ -43,7 +43,7 @@
       <div class="row">
         <a class="btn" href="{% url 'register' %}" data-i="dCr">Register</a>
         <a class="btn o" href="{% url 'login' %}">Sign in</a>
-        <a class="btn o" href="{% url 'adminportal:login' %}">🛡️ Admin Login</a>
+        <a class="btn o" href="{% url 'adminportal:login' %}">Admin Login</a>
       </div>
     {% endif %}
   </div>
@@ -116,14 +116,14 @@
   <div class="wa one">
     <div class="pane r">
       <div class="ph">
-        <div class="av s">🤖</div>
+        <div class="av s">AI</div>
         <div>CropSathi AI<small data-i="aiOn">Crop mentor · always available</small></div>
       </div>
       <div class="ms" id="aiMessages">
         <div class="b">
-          <span class="n" style="color:#d946ef">🤖 CropSathi AI</span>
+          <span class="n" style="color:#d946ef">CropSathi AI</span>
           <span style="white-space:pre-wrap" data-i="mHi">Namaste! I am your crop mentor. Tell me what you see on the plant.</span>
-          <span class="tm"><a href="#" class="ai-speak" data-text="Namaste! I am your crop mentor. Tell me what you see on the plant.">🔊</a></span>
+          <span class="tm"><a href="#" class="ai-speak" data-text="Namaste! I am your crop mentor. Tell me what you see on the plant.">Listen</a></span>
         </div>
         {% for msg in ai_history %}
           <div class="b me">
@@ -131,9 +131,9 @@
             <span class="tm">{{ msg.created_at|date:"H:i" }} ✓✓</span>
           </div>
           <div class="b">
-            <span class="n" style="color:#d946ef">🤖 CropSathi AI ({{ msg.source }})</span>
+            <span class="n" style="color:#d946ef">CropSathi AI ({{ msg.source }})</span>
             <span style="white-space:pre-wrap">{{ msg.bot_response }}</span>
-            <span class="tm"><a href="#" class="ai-speak" data-text="{{ msg.bot_response|escapejs }}">🔊</a> {{ msg.created_at|date:"H:i" }}</span>
+            <span class="tm"><a href="#" class="ai-speak" data-text="{{ msg.bot_response|escapejs }}">Listen</a> {{ msg.created_at|date:"H:i" }}</span>
           </div>
         {% endfor %}
       </div>
@@ -158,7 +158,7 @@
   <div class="wa" id="waBox">
     <div class="pane l">
       <div class="ph">
-        <div class="av s">{% if approved_profile %}{{ approved_profile.full_name|slice:":1"|upper }}{% else %}👤{% endif %}</div>
+        <div class="av s">{% if approved_profile %}{{ approved_profile.full_name|slice:":1"|upper }}{% else %}CS{% endif %}</div>
         <div>
           {% if approved_profile %}
             {{ approved_profile.full_name }}<small>{{ approved_profile.farmer_code }} · {{ approved_profile.district }}</small>
@@ -194,7 +194,7 @@
       {% else %}
         <div class="ph">
           <button type="button" class="back" id="commBack">←</button>
-          <div class="av s">👥</div>
+          <div class="av s">VG</div>
           <div><span id="commRoomTitle">Village Group</span><small id="commRoomSub">{{ approved_profile.district }}</small></div>
           <span id="commLiveClock" style="margin-left:auto;font-size:12px;opacity:.9;white-space:nowrap">● Live</span>
         </div>
@@ -205,7 +205,7 @@
         </div>
         <div class="err" id="commSendErr" style="padding:0 10px;display:none"></div>
         <div class="ib">
-          <label for="commFile" class="attach-btn" title="Attach photo or document">📎</label>
+          <label for="commFile" class="attach-btn" title="Attach photo or document" style="width:auto;padding:0 12px;border-radius:18px;font-size:13px;font-weight:600">File</label>
           <input type="file" id="commFile" accept=".jpg,.jpeg,.png,.webp,.pdf,.txt,.csv,.doc,.docx" hidden>
           <input type="text" id="commInput" placeholder="Type a message" data-ph="cMs">
           <button type="button" class="sd" id="commSend" aria-label="Send">➤</button>
@@ -245,11 +245,11 @@
   <div id="paneBrowse">
     <div class="chips" id="mktCats" style="background:none;padding:0 0 10px">
       <button type="button" data-cat="all" style="background:var(--g);color:#fff">All</button>
-      <button type="button" data-cat="crop">🌾 Crop</button>
-      <button type="button" data-cat="seed">🌱 Seed</button>
-      <button type="button" data-cat="bio">♻️ Bio fertiliser</button>
-      <button type="button" data-cat="chem">🧪 Chemical fertiliser</button>
-      <button type="button" data-cat="other">📦 Other</button>
+      <button type="button" data-cat="crop">Crop</button>
+      <button type="button" data-cat="seed">Seed</button>
+      <button type="button" data-cat="bio">Bio fertiliser</button>
+      <button type="button" data-cat="chem">Chemical fertiliser</button>
+      <button type="button" data-cat="other">Other</button>
     </div>
     <div class="card" id="mktAverages">
       <b data-i="mAvg">Average asking price</b>
@@ -271,11 +271,11 @@
       {% if approved_profile %}
         <div class="row">
           <select id="postCat">
-            <option value="crop">🌾 Crop</option>
-            <option value="seed">🌱 Seed</option>
-            <option value="bio">♻️ Bio fertiliser</option>
-            <option value="chem">🧪 Chemical fertiliser</option>
-            <option value="other">📦 Other</option>
+            <option value="crop">Crop</option>
+            <option value="seed">Seed</option>
+            <option value="bio">Bio fertiliser</option>
+            <option value="chem">Chemical fertiliser</option>
+            <option value="other">Other</option>
           </select>
           <input type="text" id="postItem" maxlength="60" placeholder="Item (for example Potato)" style="flex:1;min-width:150px">
         </div>
@@ -411,10 +411,10 @@
         (data.quality_warnings || []).forEach(function(w){ html += '<div class="alert">' + w + '</div>'; });
         html += '<div class="row"><b style="font-size:21px">' + data.predicted_disease + '</b><span class="pill g">' + data.confidence_pct + '%</span></div>';
         html += '<div class="bar" style="margin:8px 0"><i style="width:' + data.confidence_pct + '%"></i></div>';
-        if(data.symptoms){ html += '<p><b>🔍 Symptoms:</b> ' + data.symptoms + '</p>'; }
-        if(data.treatment){ html += '<p><b>💊 Guidance:</b> ' + data.treatment + '</p>'; }
-        if(data.prevention){ html += '<p><b>🛡️ Prevention:</b> ' + data.prevention + '</p>'; }
-        html += '<div class="row"><button type="button" class="btn sm" id="diagSpeak">🔊 Listen</button><a class="btn o sm" href="/my-predictions/">View history</a><a class="btn o sm" href="tel:18001801551">📞 Kisan Call Centre</a></div>';
+        if(data.symptoms){ html += '<p><b>Symptoms:</b> ' + data.symptoms + '</p>'; }
+        if(data.treatment){ html += '<p><b>Guidance:</b> ' + data.treatment + '</p>'; }
+        if(data.prevention){ html += '<p><b>Prevention:</b> ' + data.prevention + '</p>'; }
+        html += '<div class="row"><button type="button" class="btn sm" id="diagSpeak">Listen</button><a class="btn o sm" href="/my-predictions/">View history</a><a class="btn o sm" href="tel:18001801551">Kisan Call Centre</a></div>';
         diagOut.innerHTML = html;
         var ds = document.getElementById("diagSpeak");
         if(ds){ ds.onclick = function(){ speakText(data.predicted_disease + ". " + (data.treatment || "")); }; }
@@ -439,7 +439,7 @@
       div.innerHTML = '<span style="white-space:pre-wrap"></span><span class="tm">' + now + ' ✓✓</span>';
       div.querySelector("span").textContent = text;
     } else {
-      div.innerHTML = '<span class="n" style="color:#d946ef">🤖 CropSathi AI' + (meta ? ' · ' + meta : '') + '</span><span class="txt" style="white-space:pre-wrap"></span><span class="tm"><a href="#" class="ai-speak">🔊</a> ' + now + '</span>';
+      div.innerHTML = '<span class="n" style="color:#d946ef">CropSathi AI' + (meta ? ' · ' + meta : '') + '</span><span class="txt" style="white-space:pre-wrap"></span><span class="tm"><a href="#" class="ai-speak">Listen</a> ' + now + '</span>';
       div.querySelector(".txt").textContent = text;
       div.querySelector(".ai-speak").onclick = function(e){ e.preventDefault(); speakText(text); };
     }
@@ -501,7 +501,7 @@
         attHtml = '<a href="' + escHtml(m.attachment_url) + '" target="_blank" rel="noopener"><img class="att-img" src="' + escHtml(m.attachment_url) + '" alt="' + escHtml(m.attachment_name || "Attachment") + '"></a>';
       } else {
         var sz = m.attachment_size ? " (" + formatBytes(m.attachment_size) + ")" : "";
-        attHtml = '<a class="att-file" href="' + escHtml(m.attachment_url) + '" target="_blank" rel="noopener">📄 ' + escHtml(m.attachment_name || "Download file") + escHtml(sz) + '</a>';
+        attHtml = '<a class="att-file" href="' + escHtml(m.attachment_url) + '" target="_blank" rel="noopener">File: ' + escHtml(m.attachment_name || "Download file") + escHtml(sz) + '</a>';
       }
     }
     var txtHtml = m.message ? '<span style="white-space:pre-wrap">' + escHtml(m.message) + '</span>' : "";
@@ -533,7 +533,7 @@
 
     var cl = document.getElementById("commList");
     var html = '<div class="sec">Chats</div>';
-    html += '<div class="ci' + (currentRoom === data.default_room ? ' on' : '') + '" data-room="' + escHtml(data.default_room) + '" data-title="Village Group"><div class="av s">👥</div><div><b>Village Group</b><span>Your district</span></div></div>';
+    html += '<div class="ci' + (currentRoom === data.default_room ? ' on' : '') + '" data-room="' + escHtml(data.default_room) + '" data-title="Village Group"><div class="av s">VG</div><div><b>Village Group</b><span>Your district</span></div></div>';
     (data.dm_rooms || []).forEach(function(r){
       html += '<div class="ci' + (currentRoom === r.room_id ? ' on' : '') + '" data-room="' + escHtml(r.room_id) + '" data-title="' + escHtml(r.name) + '"><div class="av s">' + escHtml(r.name.charAt(0).toUpperCase()) + '</div><div><b>' + escHtml(r.name) + '</b><span>' + escHtml(r.sub) + '</span></div></div>';
     });
@@ -625,7 +625,7 @@
       commFile.onchange = function(){
         var f = commFile.files[0];
         if(!f){ clearAttachedFile(); return; }
-        commAttachName.textContent = "📎 " + f.name + " (" + formatBytes(f.size) + ")";
+        commAttachName.textContent = "Attached: " + f.name + " (" + formatBytes(f.size) + ")";
         commAttachBar.classList.add("on");
       };
     }
@@ -707,10 +707,10 @@
         return '<span class="pill g">' + a.item_name + ' · ₹' + Math.round(a.avg_price) + '/' + a.unit + ' · ' + a.listing_count + '</span>';
       }).join("");
     }
-    var icons = {crop:"🌾", seed:"🌱", bio:"♻️", chem:"🧪", other:"📦"};
+    var catLabels = {crop:"Crop", seed:"Seed", bio:"Bio", chem:"Chem", other:"Other"};
     document.getElementById("mktGrid").innerHTML = (data.listings || []).map(function(x){
       return '<div class="card">' +
-        '<div class="row" style="justify-content:space-between"><b>' + (icons[x.category] || "📦") + ' ' + x.item_name + '</b>' + (x.category === "bio" ? '<span class="pill g">♻️</span>' : '') + '</div>' +
+        '<div class="row" style="justify-content:space-between"><b>' + x.item_name + '</b><span class="pill' + (x.category === "bio" ? ' g' : '') + '">' + (catLabels[x.category] || "Item") + '</span></div>' +
         '<div style="font-size:24px;font-weight:800;color:var(--g)">₹' + x.price + ' <small style="font-size:13px;color:var(--mu)">/ ' + x.unit + '</small></div>' +
         '<div>' + x.quantity + ' ' + x.unit + '</div>' +
         '<div class="sub" style="margin:4px 0">Seller: ' + x.seller_name + ' (' + x.seller_code + ') · ' + x.district + '</div>' +

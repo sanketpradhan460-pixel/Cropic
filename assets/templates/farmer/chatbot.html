@@ -9,12 +9,12 @@
   <div class="wa one">
     <div class="pane r">
       <div class="ph">
-        <div class="av s">🤖</div>
+        <div class="av s">AI</div>
         <div>CropSathi AI<small>Server-side advisory &amp; published knowledge base</small></div>
       </div>
       <div class="ms">
         <div class="b">
-          <span class="n" style="color:#d946ef">🤖 CropSathi AI</span>
+          <span class="n" style="color:#d946ef">CropSathi AI</span>
           Namaste! Describe your crop and symptoms, or ask about PM-KISAN, PMFBY, Agmarknet, or soil testing.
         </div>
         {% for c in conversations %}
@@ -23,7 +23,7 @@
             <span class="tm">{{ c.created_at|date:"H:i" }} ✓✓</span>
           </div>
           <div class="b">
-            <span class="n" style="color:#d946ef">🤖 CropSathi AI ({{ c.source }})</span>
+            <span class="n" style="color:#d946ef">CropSathi AI ({{ c.source }})</span>
             <span style="white-space:pre-wrap">{{ c.bot_response }}</span>
             <span class="tm">{{ c.created_at|date:"H:i" }}</span>
           </div>

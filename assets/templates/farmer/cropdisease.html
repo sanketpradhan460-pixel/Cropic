@@ -60,9 +60,9 @@
           </div>
           <div class="bar" style="margin:10px 0"><i style="width:{{ outcome.top_predictions.0.confidence_pct }}%"></i></div>
           <p style="font-size:13px;color:var(--mu)">Model: {{ prediction_record.model_version }} · Confidence is a model estimate, not a replacement for professional agronomy diagnosis.</p>
-          <p><b>🔍 Symptoms:</b> {{ prediction_record.care_tips }}</p>
-          <p><b>💊 Guidance:</b> {{ prediction_record.pesticide_suggestions }}</p>
-          <p><b>🛡️ Prevention:</b> {{ prediction_record.growth_tips }}</p>
+          <p><b>Symptoms:</b> {{ prediction_record.care_tips }}</p>
+          <p><b>Guidance:</b> {{ prediction_record.pesticide_suggestions }}</p>
+          <p><b>Prevention:</b> {{ prediction_record.growth_tips }}</p>
           {% if outcome.top_predictions|length > 1 %}
             <hr style="border:0;border-top:1px solid var(--bd)">
             <b>Top 3 Model Candidates</b>

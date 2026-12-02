@@ -63,7 +63,6 @@
     h2{margin:0 0 4px;font-size:27px;background:linear-gradient(90deg,var(--g),var(--t));-webkit-background-clip:text;background-clip:text;color:transparent;display:inline-block}
     .sub{color:var(--mu);margin:0 0 18px}
     .hero{background:linear-gradient(120deg,#16a34a,#0891b2 60%,#7c3aed);color:#fff;border-radius:22px;padding:34px 26px;margin-top:16px;position:relative;overflow:hidden}
-    .hero:after{content:"🌾";position:absolute;right:18px;bottom:-10px;font-size:110px;opacity:.2;pointer-events:none}
     .hero h1{font-size:clamp(30px,6vw,48px);margin:0 0 8px;line-height:1.15}
     .hero h1 span{color:#fde68a}
     .hero p{margin:0 0 18px;max-width:560px;opacity:.95}
@@ -152,7 +151,7 @@
     <div class="hdr-actions">
       {% if user.is_authenticated %}
         {% if user.is_staff or user.is_superuser %}
-          <a href="{% url 'adminportal:dashboard' %}" class="hdr-btn admin">🛡️ Admin Portal</a>
+          <a href="{% url 'adminportal:dashboard' %}" class="hdr-btn admin">Admin Portal</a>
           <form method="post" action="{% url 'adminportal:logout' %}" style="margin:0">
             {% csrf_token %}
             <button type="submit" class="hdr-btn warn">Logout</button>
@@ -166,24 +165,24 @@
       {% else %}
         <a href="{% url 'login' %}" class="hdr-btn">Login</a>
         <a href="{% url 'register' %}" class="hdr-btn">Register</a>
-        <a href="{% url 'adminportal:login' %}" class="hdr-btn admin">🛡️ Admin Login</a>
+        <a href="{% url 'adminportal:login' %}" class="hdr-btn admin">Admin Login</a>
       {% endif %}
     </div>
     <button class="dots" id="dots" aria-label="Menu">&#8942;</button>
     <div class="menu" id="menu">
       {% if user.is_authenticated and user.farmer_profile %}
-        <a href="{% url 'profile' %}">👤 <span data-i="mProf">My profile</span></a>
-        <a href="{% url 'detect_disease' %}">🔬 Detect disease</a>
-        <a href="{% url 'my_predictions' %}">📋 My predictions</a>
-        <a href="{% url 'farmer_feedback' %}">💬 Feedback &amp; support</a>
+        <a href="{% url 'profile' %}"><span data-i="mProf">My profile</span></a>
+        <a href="{% url 'detect_disease' %}">Detect disease</a>
+        <a href="{% url 'my_predictions' %}">My predictions</a>
+        <a href="{% url 'farmer_feedback' %}">Feedback &amp; support</a>
       {% else %}
-        <a href="{% url 'login' %}">🔐 Farmer login</a>
-        <a href="{% url 'register' %}">📝 Farmer register</a>
+        <a href="{% url 'login' %}">Farmer login</a>
+        <a href="{% url 'register' %}">Farmer register</a>
       {% endif %}
-      <a href="{% url 'resources' %}">📚 Agricultural resources</a>
-      <button type="button" id="btnSettings">⚙️ <span data-i="mSet">Settings</span></button>
-      <button type="button" id="btnTheme">🌓 <span data-i="mThm">Switch theme</span></button>
-      <button type="button" id="btnAbout">ℹ️ <span data-i="mAbt">About</span></button>
+      <a href="{% url 'resources' %}">Agricultural resources</a>
+      <button type="button" id="btnSettings"><span data-i="mSet">Settings</span></button>
+      <button type="button" id="btnTheme"><span data-i="mThm">Switch theme</span></button>
+      <button type="button" id="btnAbout"><span data-i="mAbt">About</span></button>
       <hr>
       <a href="/#dash" data-i="nDash">Dashboard</a>
       <a href="/#diagnose" data-i="nDiag">Diagnose</a>
@@ -193,11 +192,11 @@
       <a href="/#market" data-i="nPr">Prices</a>
       <a href="/#use" data-i="nUse">How to use</a>
       <hr>
-      <a href="{% url 'adminportal:login' %}">🛡️ Admin Portal</a>
+      <a href="{% url 'adminportal:login' %}">Admin Portal</a>
       {% if user.is_authenticated %}
         <form method="post" action="{% url 'log_out' %}" style="margin:0">
           {% csrf_token %}
-          <button type="submit" style="color:#dc2626">🚪 Sign out</button>
+          <button type="submit" style="color:#dc2626">Sign out</button>
         </form>
       {% endif %}
     </div>
