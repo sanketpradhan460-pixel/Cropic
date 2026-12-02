@@ -3,8 +3,12 @@ import os
 import uuid
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+IS_VERCEL = bool(os.environ.get("VERCEL"))
 SERVER_BOOT_ID = uuid.uuid4().hex
-AUTO_LOGOUT_ON_RESTART = os.environ.get("AUTO_LOGOUT_ON_RESTART", "True").lower() in ("1", "true", "yes")
+AUTO_LOGOUT_ON_RESTART = os.environ.get(
+    "AUTO_LOGOUT_ON_RESTART",
+    "False" if IS_VERCEL else "True",
+).lower() in ("1", "true", "yes")
 
 
 def _load_dotenv(env_path: Path) -> None:
@@ -34,7 +38,7 @@ ALLOWED_HOSTS = [
     h.strip()
     for h in os.environ.get(
         "ALLOWED_HOSTS",
-        "localhost,127.0.0.1,.onrender.com,.hf.space",
+        "localhost,127.0.0.1,.onrender.com,.hf.space,.vercel.app",
     ).split(",")
     if h.strip()
 ]
@@ -43,7 +47,7 @@ CSRF_TRUSTED_ORIGINS = [
     o.strip()
     for o in os.environ.get(
         "CSRF_TRUSTED_ORIGINS",
-        "https://*.onrender.com,https://*.hf.space",
+        "https://*.onrender.com,https://*.hf.space,https://*.vercel.app",
     ).split(",")
     if o.strip()
 ]
@@ -154,9 +158,13 @@ USE_TZ = True
 STATIC_URL = "/static/"
 STATIC_ROOT = os.path.join(BASE_DIR, "staticfiles")
 STATICFILES_DIRS = [os.path.join(BASE_DIR, "assets/static")]
+WHITENOISE_USE_FINDERS = IS_VERCEL
 
 MEDIA_URL = "/media/"
-MEDIA_ROOT = os.path.join(BASE_DIR, "media")
+MEDIA_ROOT = os.environ.get(
+    "MEDIA_ROOT",
+    "/tmp/media" if IS_VERCEL else os.path.join(BASE_DIR, "media"),
+)
 
 LOGIN_URL = "/login/"
 LOGIN_REDIRECT_URL = "/"
@@ -168,6 +176,7 @@ CSRF_COOKIE_SAMESITE = "Lax"
 X_FRAME_OPTIONS = "DENY"
 
 if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SECURE_SSL_REDIRECT = os.environ.get("SECURE_SSL_REDIRECT", "True").lower() in ("1", "true", "yes")
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
