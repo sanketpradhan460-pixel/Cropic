@@ -63,6 +63,9 @@ INSTALLED_APPS = [
 PERPLEXITY_API_KEY = os.environ.get("PERPLEXITY_API_KEY", "")
 DATA_GOV_API_KEY = os.environ.get("DATA_GOV_API_KEY", "")
 MODEL_PATH = os.environ.get("MODEL_PATH", str(BASE_DIR / "model_inception.h5"))
+MOCK_ML_INFERENCE = os.environ.get("MOCK_ML_INFERENCE", "False").lower() in ("1", "true", "yes")
+PRELOAD_ML_MODEL = os.environ.get("PRELOAD_ML_MODEL", "False").lower() in ("1", "true", "yes")
+PREDICTION_CACHE_MAX_SIZE = int(os.environ.get("PREDICTION_CACHE_MAX_SIZE", "256"))
 
 LANGUAGES = [
     ("en", "English"),

@@ -1,6 +1,10 @@
+from collections import OrderedDict
 from dataclasses import dataclass, field
+import hashlib
+import importlib.util
 import json
 import logging
+import os
 from pathlib import Path
 import threading
 from typing import Any
@@ -38,18 +42,45 @@ DEFAULT_CLASS_LABELS = {
 }
 
 _MODEL_LOCK = threading.Lock()
+_CACHE_LOCK = threading.Lock()
 _CACHED_MODEL: Any = None
 _CACHED_LABELS: dict[int, str] | None = None
 _MODEL_ERROR: str | None = None
+_TF_AVAILABLE: bool | None = None
+_PREDICTION_CACHE: OrderedDict[tuple[str, str, str], dict[str, Any]] = OrderedDict()
+
+MOCK_MODEL_VERSION = "Mock-InceptionV3-Dev"
+DEFAULT_PREDICTION_CACHE_MAX_SIZE = 256
+
+
+def _is_mock_inference_enabled() -> bool:
+    """Return True when fast mock inference is explicitly enabled for dev/testing."""
+    setting_val = getattr(settings, "MOCK_ML_INFERENCE", None)
+    if setting_val is not None:
+        if isinstance(setting_val, bool):
+            return setting_val
+        return str(setting_val).strip().lower() in ("1", "true", "yes")
+    return os.environ.get("MOCK_ML_INFERENCE", "False").strip().lower() in ("1", "true", "yes")
+
+
+def _get_prediction_cache_max_size() -> int:
+    try:
+        size = int(getattr(settings, "PREDICTION_CACHE_MAX_SIZE", DEFAULT_PREDICTION_CACHE_MAX_SIZE))
+    except (TypeError, ValueError):
+        return DEFAULT_PREDICTION_CACHE_MAX_SIZE
+    return max(0, size)
 
 
 def reload_model_cache() -> None:
-    """Clear cached model/labels so retrained weights are picked up without restart."""
-    global _CACHED_MODEL, _CACHED_LABELS, _MODEL_ERROR
+    """Clear cached model, labels, TF availability, and prediction results."""
+    global _CACHED_MODEL, _CACHED_LABELS, _MODEL_ERROR, _TF_AVAILABLE
     with _MODEL_LOCK:
         _CACHED_MODEL = None
         _CACHED_LABELS = None
         _MODEL_ERROR = None
+        _TF_AVAILABLE = None
+    with _CACHE_LOCK:
+        _PREDICTION_CACHE.clear()
 
 
 @dataclass
@@ -61,6 +92,8 @@ class PredictionOutcome:
     model_version: str = ""
     error_message: str = ""
     quality_warnings: list[str] = field(default_factory=list)
+    cached: bool = False
+    is_mock: bool = False
 
 
 def humanize_class_label(raw_label: str) -> str:
@@ -168,35 +201,70 @@ def _load_inception_model() -> tuple[Any, dict[int, str], str | None]:
             return None, {}, _MODEL_ERROR
 
 
+def _is_tensorflow_available() -> bool:
+    """Cache whether TensorFlow is importable in the current Python environment."""
+    global _TF_AVAILABLE
+    if _TF_AVAILABLE is not None:
+        return _TF_AVAILABLE
+    with _MODEL_LOCK:
+        if _TF_AVAILABLE is not None:
+            return _TF_AVAILABLE
+        try:
+            _TF_AVAILABLE = importlib.util.find_spec("tensorflow") is not None
+        except Exception:
+            _TF_AVAILABLE = False
+        return _TF_AVAILABLE
+
+
 def get_inference_status() -> dict[str, Any]:
     """Return current availability of the ML model file and TensorFlow runtime without crashing."""
     model_path = Path(getattr(settings, "MODEL_PATH", Path(settings.BASE_DIR) / "model_inception.h5"))
     file_ok, file_msg = validate_model_file(model_path)
-    tf_available = False
-    try:
-        import importlib.util
-
-        tf_available = importlib.util.find_spec("tensorflow") is not None
-    except Exception:
-        tf_available = False
+    tf_available = _is_tensorflow_available()
+    mock_mode = _is_mock_inference_enabled()
 
     labels = load_class_labels()
     metrics = load_model_metrics()
-    model_version = (
+    real_version = (
         metrics.get("model_version")
         if metrics and metrics.get("model_version")
         else f"InceptionV3-CropDisease-{len(labels)}c"
     )
+    inference_ready = mock_mode or (file_ok and tf_available)
+    if mock_mode:
+        model_version = MOCK_MODEL_VERSION
+    elif inference_ready:
+        model_version = real_version
+    else:
+        model_version = "unavailable"
 
     return {
         "model_file_present": file_ok,
         "model_file_status": file_msg,
         "tensorflow_installed": tf_available,
-        "inference_ready": file_ok and tf_available,
-        "model_version": model_version if (file_ok and tf_available) else "unavailable",
+        "inference_ready": inference_ready,
+        "mock_mode": mock_mode,
+        "model_version": model_version,
         "num_classes": len(labels),
         "metrics": metrics,
     }
+
+
+def warmup_model() -> dict[str, Any]:
+    """Preload weights and run one dummy forward pass to avoid cold-start lag on first hit."""
+    if _is_mock_inference_enabled():
+        return get_inference_status()
+
+    model, _, _ = _load_inception_model()
+    if model is not None:
+        try:
+            from tensorflow.keras.applications.inception_v3 import preprocess_input
+
+            dummy = preprocess_input(np.zeros((1, 224, 224, 3), dtype=np.float32))
+            _run_model_forward(model, dummy)
+        except Exception as exc:
+            logger.warning("Model warmup pass failed: %s", exc)
+    return get_inference_status()
 
 
 def inspect_image_quality(uploaded_file) -> tuple[bool, str, list[str]]:
@@ -250,19 +318,229 @@ def _crop_tokens(crop_name: str) -> list[str]:
     return aliases.get(low, [low.split()[0]])
 
 
+def _hash_image_file(image_path: str) -> str:
+    """Compute SHA-256 digest for an image file so repeat predictions can be cached."""
+    digest = hashlib.sha256()
+    with open(image_path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(65536), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _get_cached_prediction(
+    cache_key: tuple[str, str, str],
+    quality_warnings: list[str],
+) -> PredictionOutcome | None:
+    if _get_prediction_cache_max_size() <= 0:
+        return None
+    with _CACHE_LOCK:
+        entry = _PREDICTION_CACHE.get(cache_key)
+        if entry is None:
+            return None
+        _PREDICTION_CACHE.move_to_end(cache_key)
+        top_predictions = [dict(item) for item in entry["top_predictions"]]
+        model_warnings = list(entry["model_warnings"])
+        return PredictionOutcome(
+            available=True,
+            predicted_disease=entry["predicted_disease"],
+            confidence=entry["confidence"],
+            top_predictions=top_predictions,
+            model_version=entry["model_version"],
+            quality_warnings=quality_warnings + model_warnings,
+            cached=True,
+            is_mock=entry["is_mock"],
+        )
+
+
+def _store_cached_prediction(
+    cache_key: tuple[str, str, str],
+    outcome: PredictionOutcome,
+    model_warnings: list[str],
+) -> None:
+    max_size = _get_prediction_cache_max_size()
+    if max_size <= 0 or not outcome.available:
+        return
+    with _CACHE_LOCK:
+        _PREDICTION_CACHE[cache_key] = {
+            "predicted_disease": outcome.predicted_disease,
+            "confidence": outcome.confidence,
+            "top_predictions": [dict(item) for item in outcome.top_predictions],
+            "model_version": outcome.model_version,
+            "model_warnings": list(model_warnings),
+            "is_mock": outcome.is_mock,
+        }
+        _PREDICTION_CACHE.move_to_end(cache_key)
+        while len(_PREDICTION_CACHE) > max_size:
+            _PREDICTION_CACHE.popitem(last=False)
+
+
+def _run_model_forward(model: Any, preprocessed: np.ndarray) -> np.ndarray:
+    """Run direct Keras call for low per-request overhead; fall back to .predict() for mocks."""
+    if isinstance(getattr(model, "run_eagerly", None), bool):
+        outputs = model(preprocessed, training=False)
+        arr = outputs.numpy() if hasattr(outputs, "numpy") else np.asarray(outputs)
+        return arr[0]
+    return model.predict(preprocessed, verbose=0)[0]
+
+
+def _generate_mock_probabilities(
+    image_sha256: str,
+    labels: dict[int, str],
+    crop_hint: str,
+) -> np.ndarray:
+    """Generate fast deterministic probabilities without importing TensorFlow or loading weights."""
+    num_classes = max(len(labels), (max(labels.keys()) + 1) if labels else 1)
+    probs = np.full(num_classes, 0.001, dtype=np.float64)
+
+    tokens = _crop_tokens(crop_hint)
+    matching_indices = [
+        idx for idx, raw in sorted(labels.items())
+        if idx < num_classes and any(tok in raw.lower() for tok in tokens)
+    ] if tokens else []
+    candidate_pool = matching_indices if matching_indices else sorted(idx for idx in labels if idx < num_classes)
+    if not candidate_pool:
+        candidate_pool = list(range(num_classes))
+
+    seed = int(image_sha256[:12], 16)
+    primary_idx = candidate_pool[seed % len(candidate_pool)]
+    primary_prob = 0.88 + ((seed >> 8) % 9) * 0.01  # 0.88 .. 0.96
+
+    probs[:] = 0.0
+    probs[primary_idx] = primary_prob
+    remaining = 1.0 - primary_prob
+    others = [idx for idx in candidate_pool if idx != primary_idx]
+    if not others:
+        others = [idx for idx in range(num_classes) if idx != primary_idx]
+    if others:
+        probs[others[0]] = remaining * 0.7
+        if len(others) > 1:
+            share = (remaining * 0.3) / (len(others) - 1)
+            for idx in others[1:]:
+                probs[idx] = share
+        else:
+            probs[primary_idx] += remaining * 0.3
+    else:
+        probs[primary_idx] = 1.0
+    return probs
+
+
+def _build_prediction_outcome(
+    probs: np.ndarray,
+    labels: dict[int, str],
+    crop_hint: str,
+    quality_warnings: list[str],
+    model_version: str,
+    is_mock: bool = False,
+) -> tuple[PredictionOutcome, list[str]]:
+    """Rank class probabilities, apply crop-hint filtering, and collect model warnings."""
+    model_warnings: list[str] = []
+    tokens = _crop_tokens(crop_hint)
+    matching_indices = [
+        idx for idx, raw in labels.items()
+        if idx < len(probs) and any(tok in raw.lower() for tok in tokens)
+    ] if tokens else []
+
+    if tokens and not matching_indices:
+        model_warnings.append(
+            f"Note: '{crop_hint}' is not included in the currently trained {len(probs)}-class model weights. "
+            "Showing top overall class match — train with labeled samples of this crop using train_inception.py for accurate detection."
+        )
+
+    if matching_indices:
+        sub_probs = np.array([float(probs[i]) for i in matching_indices], dtype=np.float64)
+        sub_sum = float(sub_probs.sum())
+        sorted_pos = np.argsort(sub_probs)[::-1][:3]
+        top_predictions = []
+        for pos in sorted_pos:
+            idx = int(matching_indices[pos])
+            conf = float(sub_probs[pos] / sub_sum) if sub_sum > 0.05 else float(probs[idx])
+            raw = labels.get(idx, f"Class_{idx}")
+            top_predictions.append(
+                {
+                    "raw_label": raw,
+                    "label": humanize_class_label(raw),
+                    "confidence": round(conf, 4),
+                    "confidence_pct": round(conf * 100.0, 1),
+                }
+            )
+    else:
+        top_indices = np.argsort(probs)[::-1][:3]
+        top_predictions = [
+            {
+                "raw_label": labels.get(int(idx), f"Class_{int(idx)}"),
+                "label": humanize_class_label(labels.get(int(idx), f"Class_{int(idx)}")),
+                "confidence": round(float(probs[idx]), 4),
+                "confidence_pct": round(float(probs[idx]) * 100.0, 1),
+            }
+            for idx in top_indices
+        ]
+
+    best = top_predictions[0]
+    if best["confidence"] < 0.60:
+        model_warnings.append(
+            "Low model confidence (< 60%). Do not spray yet — retake a clear daylight photo or consult your nearest KVK."
+        )
+
+    outcome = PredictionOutcome(
+        available=True,
+        predicted_disease=best["label"],
+        confidence=best["confidence"],
+        top_predictions=top_predictions,
+        model_version=model_version,
+        quality_warnings=quality_warnings + model_warnings,
+        cached=False,
+        is_mock=is_mock,
+    )
+    return outcome, model_warnings
+
+
 def predict_crop_disease(
     image_path: str,
     quality_warnings: list[str] | None = None,
     crop_hint: str = "",
 ) -> PredictionOutcome:
-    """Run lazy Inception CNN inference on a saved image path; fail gracefully if unavailable."""
-    warnings = list(quality_warnings or [])
+    """Run cached/lazy Inception CNN inference (or fast dev mock mode) on a saved image path."""
+    base_warnings = list(quality_warnings or [])
+    mock_mode = _is_mock_inference_enabled()
+    mode_key = "mock" if mock_mode else "real"
+    crop_key = (crop_hint or "").strip().lower()
+
+    image_sha256: str | None = None
+    cache_key: tuple[str, str, str] | None = None
+    try:
+        image_sha256 = _hash_image_file(image_path)
+        cache_key = (image_sha256, crop_key, mode_key)
+        cached_outcome = _get_cached_prediction(cache_key, base_warnings)
+        if cached_outcome is not None:
+            return cached_outcome
+    except OSError as exc:
+        return PredictionOutcome(
+            available=False,
+            error_message=f"Prediction service unavailable: could not read image ({exc}).",
+            quality_warnings=base_warnings,
+        )
+
+    if mock_mode:
+        labels = load_class_labels()
+        probs = _generate_mock_probabilities(image_sha256 or "", labels, crop_hint)
+        outcome, model_warnings = _build_prediction_outcome(
+            probs=probs,
+            labels=labels,
+            crop_hint=crop_hint,
+            quality_warnings=base_warnings,
+            model_version=MOCK_MODEL_VERSION,
+            is_mock=True,
+        )
+        if cache_key is not None:
+            _store_cached_prediction(cache_key, outcome, model_warnings)
+        return outcome
+
     model, labels, err = _load_inception_model()
     if model is None:
         return PredictionOutcome(
             available=False,
             error_message=err or "Prediction service unavailable.",
-            quality_warnings=warnings,
+            quality_warnings=base_warnings,
         )
 
     try:
@@ -274,57 +552,7 @@ def predict_crop_disease(
 
         batch = np.expand_dims(arr, axis=0)
         preprocessed = preprocess_input(batch)
-        probs = model.predict(preprocessed, verbose=0)[0]
-
-        # Check if selected crop exists in the trained model classes
-        tokens = _crop_tokens(crop_hint)
-        matching_indices = [
-            idx for idx, raw in labels.items()
-            if idx < len(probs) and any(tok in raw.lower() for tok in tokens)
-        ] if tokens else []
-
-        if tokens and not matching_indices:
-            warnings.append(
-                f"Note: '{crop_hint}' is not included in the currently trained {len(probs)}-class model weights. "
-                "Showing top overall class match — train with labeled samples of this crop using train_inception.py for accurate detection."
-            )
-
-        candidate_indices = matching_indices if matching_indices else list(range(len(probs)))
-        if matching_indices:
-            # Renormalize probabilities within the selected crop classes while also checking global confidence
-            sub_probs = np.array([float(probs[i]) for i in candidate_indices], dtype=np.float64)
-            sub_sum = float(sub_probs.sum())
-            sorted_pos = np.argsort(sub_probs)[::-1][:3]
-            top_predictions = []
-            for pos in sorted_pos:
-                idx = int(candidate_indices[pos])
-                conf = float(sub_probs[pos] / sub_sum) if sub_sum > 0.05 else float(probs[idx])
-                raw = labels.get(idx, f"Class_{idx}")
-                top_predictions.append(
-                    {
-                        "raw_label": raw,
-                        "label": humanize_class_label(raw),
-                        "confidence": round(conf, 4),
-                        "confidence_pct": round(conf * 100.0, 1),
-                    }
-                )
-        else:
-            top_indices = np.argsort(probs)[::-1][:3]
-            top_predictions = [
-                {
-                    "raw_label": labels.get(int(idx), f"Class_{int(idx)}"),
-                    "label": humanize_class_label(labels.get(int(idx), f"Class_{int(idx)}")),
-                    "confidence": round(float(probs[idx]), 4),
-                    "confidence_pct": round(float(probs[idx]) * 100.0, 1),
-                }
-                for idx in top_indices
-            ]
-
-        best = top_predictions[0]
-        if best["confidence"] < 0.60:
-            warnings.append(
-                "Low model confidence (< 60%). Do not spray yet — retake a clear daylight photo or consult your nearest KVK."
-            )
+        probs = _run_model_forward(model, preprocessed)
 
         metrics = load_model_metrics()
         model_version = (
@@ -332,18 +560,21 @@ def predict_crop_disease(
             if metrics and metrics.get("model_version")
             else f"InceptionV3-CropDisease-{len(probs)}c"
         )
-        return PredictionOutcome(
-            available=True,
-            predicted_disease=best["label"],
-            confidence=best["confidence"],
-            top_predictions=top_predictions,
+        outcome, model_warnings = _build_prediction_outcome(
+            probs=probs,
+            labels=labels,
+            crop_hint=crop_hint,
+            quality_warnings=base_warnings,
             model_version=model_version,
-            quality_warnings=warnings,
+            is_mock=False,
         )
+        if cache_key is not None:
+            _store_cached_prediction(cache_key, outcome, model_warnings)
+        return outcome
     except Exception as exc:
         logger.exception("Model inference failed")
         return PredictionOutcome(
             available=False,
             error_message=f"Prediction service unavailable: inference error ({exc}).",
-            quality_warnings=warnings,
+            quality_warnings=base_warnings,
         )

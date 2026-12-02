@@ -224,3 +224,43 @@ class CropSathiFarmerWorkflowTests(TestCase):
             after_restart = self.client.get(reverse("profile"))
             self.assertEqual(after_restart.status_code, 302)
             self.assertFalse(after_restart.wsgi_request.user.is_authenticated)
+
+    def test_prediction_cache_and_optional_mock_mode(self):
+        import tempfile
+        from pathlib import Path
+        from django.test import override_settings
+        from farmerapp.ml_service import (
+            MOCK_MODEL_VERSION,
+            get_inference_status,
+            predict_crop_disease,
+            reload_model_cache,
+        )
+
+        reload_model_cache()
+        with tempfile.TemporaryDirectory() as tmpdir:
+            img_path = Path(tmpdir) / "leaf.png"
+            Image.new("RGB", (64, 64), color=(50, 160, 60)).save(img_path, format="PNG")
+
+            with override_settings(MOCK_ML_INFERENCE=True):
+                status = get_inference_status()
+                self.assertTrue(status["inference_ready"])
+                self.assertTrue(status["mock_mode"])
+                self.assertEqual(status["model_version"], MOCK_MODEL_VERSION)
+
+                with patch("farmerapp.ml_service._load_inception_model") as loader_mock:
+                    first = predict_crop_disease(str(img_path), crop_hint="Tomato")
+                    second = predict_crop_disease(str(img_path), crop_hint="Tomato")
+                    loader_mock.assert_not_called()
+
+                self.assertTrue(first.available)
+                self.assertTrue(first.is_mock)
+                self.assertFalse(first.cached)
+                self.assertTrue(second.cached)
+                self.assertEqual(first.predicted_disease, second.predicted_disease)
+                self.assertEqual(first.confidence, second.confidence)
+
+                reload_model_cache()
+                third = predict_crop_disease(str(img_path), crop_hint="Tomato")
+                self.assertFalse(third.cached)
+
+        reload_model_cache()
