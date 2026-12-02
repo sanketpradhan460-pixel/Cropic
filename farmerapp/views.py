@@ -14,8 +14,10 @@ from django.db import transaction
 from django.db.models import Avg, Count, Q
 from django.http import FileResponse, Http404, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.utils._os import safe_join
 from django.utils.text import slugify
+from PIL import Image
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from adminportal.roles import (
@@ -809,19 +811,72 @@ def api_mentor(request):
     return JsonResponse(result)
 
 
+COMMUNITY_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
+COMMUNITY_DOC_EXTS = {".pdf", ".txt", ".csv", ".doc", ".docx"}
+
+
+def _validate_community_attachment(uploaded_file) -> tuple[bool, str, str]:
+    """Validate chat file size, safe extension, and image integrity."""
+    if uploaded_file is None:
+        return True, "", ""
+    max_bytes = getattr(settings, "MAX_UPLOAD_SIZE_BYTES", 5 * 1024 * 1024)
+    if uploaded_file.size > max_bytes:
+        return False, "", "Attached file exceeds the 5 MB limit."
+    ext = Path(uploaded_file.name or "").suffix.lower()
+    if ext in COMMUNITY_IMAGE_EXTS:
+        try:
+            uploaded_file.seek(0)
+            with Image.open(uploaded_file) as im:
+                im.verify()
+        except Exception:
+            return False, "", "Attached image is corrupted or unsupported."
+        finally:
+            uploaded_file.seek(0)
+        return True, "image", ""
+    if ext in COMMUNITY_DOC_EXTS:
+        return True, ("pdf" if ext == ".pdf" else "file"), ""
+    return (
+        False,
+        "",
+        "Unsupported file type. Allowed: JPG, PNG, WebP, PDF, TXT, CSV, DOC, DOCX.",
+    )
+
+
+def _serialize_community_message(m: CommunityMessage, viewer_farmer: FarmerProfile) -> dict:
+    local_dt = timezone.localtime(m.created_at)
+    return {
+        "id": m.pk,
+        "room_id": m.room_id,
+        "sender_code": m.sender.farmer_code,
+        "sender_name": m.sender.full_name,
+        "is_me": m.sender_id == viewer_farmer.pk,
+        "message": m.message,
+        "attachment_url": m.attachment.url if m.attachment else "",
+        "attachment_name": m.attachment_name or "",
+        "attachment_kind": m.attachment_kind or "",
+        "attachment_size": m.attachment_size or 0,
+        "created_at": local_dt.strftime("%I:%M %p").lstrip("0"),
+        "created_date": local_dt.strftime("%d %b %Y"),
+        "created_at_iso": local_dt.isoformat(),
+    }
+
+
 @approved_farmer_required
 @require_http_methods(["GET", "POST"])
 def api_community(request):
-    """GET/POST /api/community/ — village group & Farmer ID direct chat."""
+    """GET/POST /api/community/ — real-time village group & Farmer ID direct chat with file sharing."""
     farmer = request.user.farmer_profile
     default_room = f"g_{slugify(farmer.district) or 'general'}"
 
     if request.method == "POST":
         import json
 
-        try:
-            data = json.loads(request.body.decode("utf-8"))
-        except Exception:
+        if request.content_type and request.content_type.startswith("application/json"):
+            try:
+                data = json.loads(request.body.decode("utf-8"))
+            except Exception:
+                return JsonResponse({"error": "Invalid JSON."}, status=400)
+        else:
             data = request.POST
 
         action = (data.get("action") or "send").strip()
@@ -849,8 +904,14 @@ def api_community(request):
 
         room_id = (data.get("room_id") or default_room).strip()[:80]
         msg_text = (data.get("message") or "").strip()
-        if not msg_text:
-            return JsonResponse({"error": "Message cannot be empty."}, status=400)
+        uploaded_file = request.FILES.get("file")
+
+        if not msg_text and not uploaded_file:
+            return JsonResponse({"error": "Enter a message or attach a file."}, status=400)
+
+        ok, att_kind, att_err = _validate_community_attachment(uploaded_file)
+        if not ok:
+            return JsonResponse({"error": att_err}, status=400)
 
         recipient = None
         if room_id.startswith("dm_"):
@@ -873,22 +934,40 @@ def api_community(request):
             sender=farmer,
             recipient=recipient,
             message=msg_text[:1000],
+            attachment=uploaded_file,
+            attachment_name=Path(uploaded_file.name).name[:160] if uploaded_file else "",
+            attachment_kind=att_kind,
+            attachment_size=uploaded_file.size if uploaded_file else None,
         )
-        return JsonResponse(
-            {
-                "id": created.pk,
-                "room_id": created.room_id,
-                "sender_code": farmer.farmer_code,
-                "sender_name": farmer.full_name,
-                "message": created.message,
-                "created_at": created.created_at.strftime("%H:%M"),
-            },
-            status=201,
-        )
+        return JsonResponse(_serialize_community_message(created, farmer), status=201)
 
     room_id = (request.GET.get("room") or default_room).strip()
-    if room_id.startswith("dm_") and farmer.farmer_code not in room_id:
-        return JsonResponse({"error": "Unauthorized room."}, status=403)
+    if room_id.startswith("dm_"):
+        parts = room_id.split("_")
+        if len(parts) != 3 or farmer.farmer_code not in parts[1:]:
+            return JsonResponse({"error": "Unauthorized room."}, status=403)
+    elif not room_id.startswith("g_"):
+        return JsonResponse({"error": "Invalid room ID."}, status=400)
+
+    after_id_raw = request.GET.get("after_id")
+    msg_qs = CommunityMessage.objects.filter(room_id=room_id).select_related("sender")
+    if after_id_raw:
+        try:
+            after_id = int(after_id_raw)
+            msg_qs = msg_qs.filter(id__gt=after_id)
+        except ValueError:
+            pass
+        messages_list = [
+            _serialize_community_message(m, farmer)
+            for m in msg_qs.order_by("created_at", "id")[:100]
+        ]
+        return JsonResponse(
+            {
+                "current_room": room_id,
+                "server_time": timezone.localtime(timezone.now()).strftime("%I:%M:%S %p").lstrip("0"),
+                "messages": messages_list,
+            }
+        )
 
     nearby = list(
         FarmerProfile.objects.filter(
@@ -918,24 +997,14 @@ def api_community(request):
                     "sub": peer.farmer_code,
                 }
 
-    messages_list = [
-        {
-            "id": m.pk,
-            "sender_code": m.sender.farmer_code,
-            "sender_name": m.sender.full_name,
-            "is_me": m.sender_id == farmer.pk,
-            "message": m.message,
-            "created_at": m.created_at.strftime("%H:%M"),
-        }
-        for m in CommunityMessage.objects.filter(room_id=room_id)
-        .select_related("sender")
-        .order_by("created_at")[:150]
-    ]
+    recent_msgs = list(msg_qs.order_by("-created_at", "-id")[:150])[::-1]
+    messages_list = [_serialize_community_message(m, farmer) for m in recent_msgs]
 
     return JsonResponse(
         {
             "default_room": default_room,
             "current_room": room_id,
+            "server_time": timezone.localtime(timezone.now()).strftime("%I:%M:%S %p").lstrip("0"),
             "nearby_farmers": nearby,
             "dm_rooms": list(dm_rooms.values()),
             "messages": messages_list,
@@ -1040,6 +1109,8 @@ def protected_media(request, path: str):
     farmer = getattr(request.user, "farmer_profile", None)
 
     allowed = False
+    is_chat_attachment = norm_path.startswith("community_files/")
+    chat_msg = None
     if is_admin:
         allowed = True
     elif farmer and farmer.verification_status == FarmerProfile.STATUS_APPROVED:
@@ -1056,12 +1127,25 @@ def protected_media(request, path: str):
                     profile_photo=norm_path,
                 ).exists()
             )
+        elif is_chat_attachment:
+            chat_msg = CommunityMessage.objects.filter(attachment=norm_path).first()
+            if chat_msg:
+                if chat_msg.room_id.startswith("dm_"):
+                    parts = chat_msg.room_id.split("_")
+                    allowed = len(parts) == 3 and farmer.farmer_code in parts[1:]
+                elif chat_msg.room_id.startswith("g_"):
+                    allowed = True
 
     if not allowed:
         return HttpResponseForbidden("You do not have permission to access this file.")
 
     content_type, _ = mimetypes.guess_type(full_path)
-    return FileResponse(open(full_path, "rb"), content_type=content_type or "application/octet-stream")
+    resp = FileResponse(open(full_path, "rb"), content_type=content_type or "application/octet-stream")
+    resp["X-Content-Type-Options"] = "nosniff"
+    if is_chat_attachment and Path(full_path).suffix.lower() not in COMMUNITY_IMAGE_EXTS:
+        dl_name = (chat_msg.attachment_name if chat_msg and chat_msg.attachment_name else Path(full_path).name).replace('"', "")
+        resp["Content-Disposition"] = f'attachment; filename="{dl_name}"'
+    return resp
 
 
 # Legacy route helpers redirecting safely

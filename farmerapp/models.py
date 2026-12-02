@@ -287,15 +287,20 @@ class CommunityMessage(models.Model):
         blank=True,
         related_name="received_community_messages",
     )
-    message = models.TextField()
+    message = models.TextField(blank=True, default="")
+    attachment = models.FileField(upload_to="community_files/", null=True, blank=True)
+    attachment_name = models.CharField(max_length=160, blank=True, default="")
+    attachment_kind = models.CharField(max_length=20, blank=True, default="")
+    attachment_size = models.PositiveIntegerField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
 
     class Meta:
         db_table = "community_messages"
-        ordering = ["created_at"]
+        ordering = ["created_at", "id"]
 
     def __str__(self) -> str:
-        return f"[{self.room_id}] {self.sender.full_name}: {self.message[:40]}"
+        label = self.message[:40] if self.message else self.attachment_name
+        return f"[{self.room_id}] {self.sender.full_name}: {label}"
 
 
 class MarketListing(models.Model):

@@ -14,9 +14,10 @@ staticfiles/
 # Database
 db.sqlite3
 
-# Uploaded Images
+# Uploaded Images & Community Files
 media/images/crop_predictions/
 media/images/user/
+media/community_files/
 
 # Dataset & Model Backups
 dataset/

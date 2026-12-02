@@ -196,11 +196,19 @@
           <button type="button" class="back" id="commBack">←</button>
           <div class="av s">👥</div>
           <div><span id="commRoomTitle">Village Group</span><small id="commRoomSub">{{ approved_profile.district }}</small></div>
+          <span id="commLiveClock" style="margin-left:auto;font-size:12px;opacity:.9;white-space:nowrap">● Live</span>
         </div>
         <div class="ms" id="commMsgs"></div>
+        <div class="attach-bar" id="commAttachBar">
+          <span id="commAttachName"></span>
+          <button type="button" class="btn o sm" id="commAttachClear">✕</button>
+        </div>
+        <div class="err" id="commSendErr" style="padding:0 10px;display:none"></div>
         <div class="ib">
+          <label for="commFile" class="attach-btn" title="Attach photo or document">📎</label>
+          <input type="file" id="commFile" accept=".jpg,.jpeg,.png,.webp,.pdf,.txt,.csv,.doc,.docx" hidden>
           <input type="text" id="commInput" placeholder="Type a message" data-ph="cMs">
-          <button type="button" class="sd" id="commSend">➤</button>
+          <button type="button" class="sd" id="commSend" aria-label="Send">➤</button>
         </div>
       {% endif %}
     </div>
@@ -466,8 +474,54 @@
     a.onclick = function(e){ e.preventDefault(); speakText(a.dataset.text || ""); };
   });
 
-  // Community chat (approved farmers)
+  // Community chat (real-time WhatsApp-style with upper sender name, left/right alignment, live timestamps & file sharing)
+  function escHtml(s){
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+    });
+  }
+  function senderColor(code){
+    var h = 0, str = String(code || "CS");
+    for(var i = 0; i < str.length; i++){ h = ((h * 31) + str.charCodeAt(i)) | 0; }
+    return "hsl(" + (Math.abs(h) % 360) + ", 65%, 42%)";
+  }
+  function formatBytes(b){
+    if(!b) return "";
+    if(b < 1024) return b + " B";
+    if(b < 1024 * 1024) return Math.round(b / 1024) + " KB";
+    return (b / (1024 * 1024)).toFixed(1) + " MB";
+  }
+  function renderBubbleHtml(m){
+    var upperName = m.is_me
+      ? ""
+      : '<span class="n" style="color:' + senderColor(m.sender_code) + '">' + escHtml(m.sender_name) + ' · ' + escHtml(m.sender_code) + '</span>';
+    var attHtml = "";
+    if(m.attachment_url){
+      if(m.attachment_kind === "image"){
+        attHtml = '<a href="' + escHtml(m.attachment_url) + '" target="_blank" rel="noopener"><img class="att-img" src="' + escHtml(m.attachment_url) + '" alt="' + escHtml(m.attachment_name || "Attachment") + '"></a>';
+      } else {
+        var sz = m.attachment_size ? " (" + formatBytes(m.attachment_size) + ")" : "";
+        attHtml = '<a class="att-file" href="' + escHtml(m.attachment_url) + '" target="_blank" rel="noopener">📄 ' + escHtml(m.attachment_name || "Download file") + escHtml(sz) + '</a>';
+      }
+    }
+    var txtHtml = m.message ? '<span style="white-space:pre-wrap">' + escHtml(m.message) + '</span>' : "";
+    var stampTitle = escHtml((m.created_date || "") + " " + (m.created_at || ""));
+    return '<div class="b' + (m.is_me ? ' me' : '') + '" data-msg-id="' + m.id + '">' +
+      upperName + attHtml + txtHtml +
+      '<span class="tm" title="' + stampTitle + '">' + escHtml(m.created_at) + (m.is_me ? ' ✓✓' : '') + '</span>' +
+      '</div>';
+  }
+
   var currentRoom = null;
+  var lastMsgId = 0;
+
+  function updateLiveClock(serverTime){
+    var clk = document.getElementById("commLiveClock");
+    if(!clk) return;
+    var t = serverTime || new Date().toLocaleTimeString([], {hour:"2-digit", minute:"2-digit", second:"2-digit"});
+    clk.textContent = "● Live · " + t;
+  }
+
   async function loadCommunity(room){
     if(!isApproved) return;
     var url = "/api/community/" + (room ? ("?room=" + encodeURIComponent(room)) : "");
@@ -475,15 +529,17 @@
     if(!res.ok) return;
     var data = await res.json();
     currentRoom = data.current_room;
+    updateLiveClock(data.server_time);
+
     var cl = document.getElementById("commList");
     var html = '<div class="sec">Chats</div>';
-    html += '<div class="ci' + (currentRoom === data.default_room ? ' on' : '') + '" data-room="' + data.default_room + '" data-title="Village Group"><div class="av s">👥</div><div><b>Village Group</b><span>Your district</span></div></div>';
+    html += '<div class="ci' + (currentRoom === data.default_room ? ' on' : '') + '" data-room="' + escHtml(data.default_room) + '" data-title="Village Group"><div class="av s">👥</div><div><b>Village Group</b><span>Your district</span></div></div>';
     (data.dm_rooms || []).forEach(function(r){
-      html += '<div class="ci' + (currentRoom === r.room_id ? ' on' : '') + '" data-room="' + r.room_id + '" data-title="' + r.name + '"><div class="av s">' + r.name.charAt(0).toUpperCase() + '</div><div><b>' + r.name + '</b><span>' + r.sub + '</span></div></div>';
+      html += '<div class="ci' + (currentRoom === r.room_id ? ' on' : '') + '" data-room="' + escHtml(r.room_id) + '" data-title="' + escHtml(r.name) + '"><div class="av s">' + escHtml(r.name.charAt(0).toUpperCase()) + '</div><div><b>' + escHtml(r.name) + '</b><span>' + escHtml(r.sub) + '</span></div></div>';
     });
     html += '<div class="sec">Nearby approved farmers (' + (data.nearby_farmers || []).length + ')</div>';
     (data.nearby_farmers || []).forEach(function(f){
-      html += '<div class="ci" data-dm="' + f.farmer_code + '"><div class="av s">' + f.full_name.charAt(0).toUpperCase() + '</div><div><b>' + f.full_name + '</b><span>' + f.farmer_code + ' · ' + f.primary_crop + '</span></div></div>';
+      html += '<div class="ci" data-dm="' + escHtml(f.farmer_code) + '"><div class="av s">' + escHtml(f.full_name.charAt(0).toUpperCase()) + '</div><div><b>' + escHtml(f.full_name) + '</b><span>' + escHtml(f.farmer_code) + ' · ' + escHtml(f.primary_crop) + '</span></div></div>';
     });
     cl.innerHTML = html;
 
@@ -504,6 +560,7 @@
           }
         } else {
           document.getElementById("commRoomTitle").textContent = el.dataset.title || "Village Group";
+          document.getElementById("commRoomSub").textContent = el.dataset.room.startsWith("dm_") ? el.dataset.room.replace("dm_", "") : "District Group";
           document.getElementById("waBox").classList.add("open");
           loadCommunity(el.dataset.room);
         }
@@ -511,31 +568,108 @@
     });
 
     var msgsBox = document.getElementById("commMsgs");
-    if(!(data.messages || []).length){
-      msgsBox.innerHTML = '<div style="text-align:center;color:var(--mu);margin-top:20px">No messages yet. Say hello!</div>';
+    var msgs = data.messages || [];
+    if(!msgs.length){
+      lastMsgId = 0;
+      msgsBox.innerHTML = '<div id="commEmpty" style="text-align:center;color:var(--mu);margin-top:20px">No messages yet. Say hello!</div>';
     } else {
-      msgsBox.innerHTML = data.messages.map(function(m){
-        return '<div class="b' + (m.is_me ? ' me' : '') + '">' + (m.is_me ? '' : '<span class="n" style="color:var(--t)">' + m.sender_name + '</span>') + m.message + '<span class="tm">' + m.created_at + (m.is_me ? ' ✓✓' : '') + '</span></div>';
-      }).join("");
+      lastMsgId = msgs[msgs.length - 1].id;
+      msgsBox.innerHTML = msgs.map(renderBubbleHtml).join("");
       msgsBox.scrollTop = msgsBox.scrollHeight;
     }
   }
+
+  async function pollNewMessages(){
+    if(!isApproved || !currentRoom || document.hidden) return;
+    try {
+      var res = await fetch("/api/community/?room=" + encodeURIComponent(currentRoom) + "&after_id=" + lastMsgId);
+      if(!res.ok) return;
+      var data = await res.json();
+      updateLiveClock(data.server_time);
+      var incoming = data.messages || [];
+      if(!incoming.length) return;
+      var msgsBox = document.getElementById("commMsgs");
+      var emptyEl = document.getElementById("commEmpty");
+      if(emptyEl) emptyEl.remove();
+      incoming.forEach(function(m){
+        if(!msgsBox.querySelector('[data-msg-id="' + m.id + '"]')){
+          msgsBox.insertAdjacentHTML("beforeend", renderBubbleHtml(m));
+        }
+        if(m.id > lastMsgId) lastMsgId = m.id;
+      });
+      msgsBox.scrollTop = msgsBox.scrollHeight;
+    } catch(e){}
+  }
+
   if(isApproved){
     loadCommunity();
+    setInterval(pollNewMessages, 2500);
+    setInterval(function(){ if(!document.hidden) updateLiveClock(); }, 1000);
+
     var commSend = document.getElementById("commSend");
     var commInput = document.getElementById("commInput");
+    var commFile = document.getElementById("commFile");
+    var commAttachBar = document.getElementById("commAttachBar");
+    var commAttachName = document.getElementById("commAttachName");
+    var commAttachClear = document.getElementById("commAttachClear");
+    var commSendErr = document.getElementById("commSendErr");
     var commBack = document.getElementById("commBack");
+
     if(commBack){ commBack.onclick = function(){ document.getElementById("waBox").classList.remove("open"); }; }
+    function clearAttachedFile(){
+      if(commFile) commFile.value = "";
+      if(commAttachBar) commAttachBar.classList.remove("on");
+      if(commAttachName) commAttachName.textContent = "";
+    }
+    if(commFile){
+      commFile.onchange = function(){
+        var f = commFile.files[0];
+        if(!f){ clearAttachedFile(); return; }
+        commAttachName.textContent = "📎 " + f.name + " (" + formatBytes(f.size) + ")";
+        commAttachBar.classList.add("on");
+      };
+    }
+    if(commAttachClear){ commAttachClear.onclick = clearAttachedFile; }
+
     async function sendCommMsg(){
       var txt = commInput.value.trim();
-      if(!txt) return;
-      commInput.value = "";
-      await fetch("/api/community/", {
-        method: "POST",
-        headers: {"Content-Type": "application/json", "X-CSRFToken": csrf},
-        body: JSON.stringify({action: "send", room_id: currentRoom, message: txt})
-      });
-      loadCommunity(currentRoom);
+      var fileObj = commFile && commFile.files[0];
+      if(!txt && !fileObj) return;
+      commSendErr.style.display = "none";
+      commSendErr.textContent = "";
+      commSend.disabled = true;
+
+      var fd = new FormData();
+      fd.append("action", "send");
+      fd.append("room_id", currentRoom || "");
+      fd.append("message", txt);
+      if(fileObj) fd.append("file", fileObj);
+
+      try {
+        var res = await fetch("/api/community/", {
+          method: "POST",
+          headers: {"X-CSRFToken": csrf},
+          body: fd
+        });
+        var d = await res.json();
+        if(!res.ok){
+          commSendErr.textContent = d.error || "Could not send message.";
+          commSendErr.style.display = "block";
+          return;
+        }
+        commInput.value = "";
+        clearAttachedFile();
+        var msgsBox = document.getElementById("commMsgs");
+        var emptyEl = document.getElementById("commEmpty");
+        if(emptyEl) emptyEl.remove();
+        if(!msgsBox.querySelector('[data-msg-id="' + d.id + '"]')){
+          msgsBox.insertAdjacentHTML("beforeend", renderBubbleHtml(d));
+        }
+        if(d.id > lastMsgId) lastMsgId = d.id;
+        msgsBox.scrollTop = msgsBox.scrollHeight;
+      } finally {
+        commSend.disabled = false;
+      }
     }
     commSend.onclick = sendCommMsg;
     commInput.onkeydown = function(e){ if(e.key === "Enter") sendCommMsg(); };
@@ -554,6 +688,7 @@
       document.getElementById("commAddInput").value = "";
       document.getElementById("commRoomTitle").textContent = d.peer.full_name;
       document.getElementById("commRoomSub").textContent = d.peer.farmer_code;
+      document.getElementById("waBox").classList.add("open");
       loadCommunity(d.room_id);
     };
   }

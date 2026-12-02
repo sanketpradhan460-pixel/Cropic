@@ -224,3 +224,88 @@ class CropSathiFarmerWorkflowTests(TestCase):
             after_restart = self.client.get(reverse("profile"))
             self.assertEqual(after_restart.status_code, 302)
             self.assertFalse(after_restart.wsgi_request.user.is_authenticated)
+
+    def test_secure_realtime_community_chat_and_file_sharing(self):
+        ua = AuthUser.objects.create_user(username="fa@ex.com", email="fa@ex.com", password="StrongPassword#2026")
+        fa = FarmerProfile.objects.create(
+            user=ua, full_name="Farmer Alpha", phone="9100000001", district="Nadia", verification_status=FarmerProfile.STATUS_APPROVED
+        )
+        ub = AuthUser.objects.create_user(username="fb@ex.com", email="fb@ex.com", password="StrongPassword#2026")
+        fb = FarmerProfile.objects.create(
+            user=ub, full_name="Farmer Beta", phone="9100000002", district="Nadia", verification_status=FarmerProfile.STATUS_APPROVED
+        )
+        uc = AuthUser.objects.create_user(username="fc@ex.com", email="fc@ex.com", password="StrongPassword#2026")
+        FarmerProfile.objects.create(
+            user=uc, full_name="Farmer Gamma", phone="9100000003", district="Nadia", verification_status=FarmerProfile.STATUS_APPROVED
+        )
+
+        self.client.force_login(ua)
+        dm_start = self.client.post(
+            reverse("api_community"),
+            data=f'{{"action": "start_dm", "farmer_code": "{fb.farmer_code}"}}',
+            content_type="application/json",
+        )
+        self.assertEqual(dm_start.status_code, 200)
+        room_id = dm_start.json()["room_id"]
+
+        # Reject unsafe executable/HTML attachment
+        bad_att = SimpleUploadedFile("exploit.html", b"<script>alert(1)</script>", content_type="text/html")
+        bad_send = self.client.post(
+            reverse("api_community"),
+            {"action": "send", "room_id": room_id, "message": "Check", "file": bad_att},
+        )
+        self.assertEqual(bad_send.status_code, 400)
+
+        # Send valid image + text message
+        good_img = make_test_image("chat_leaf.png")
+        send1 = self.client.post(
+            reverse("api_community"),
+            {"action": "send", "room_id": room_id, "message": "Hello Beta!", "file": good_img},
+        )
+        self.assertEqual(send1.status_code, 201)
+        d1 = send1.json()
+        self.assertTrue(d1["is_me"])
+        self.assertEqual(d1["attachment_kind"], "image")
+        self.assertIn("created_at_iso", d1)
+        self.assertTrue(d1["created_at"])
+
+        # Farmer Beta polls and sends a PDF reply
+        self.client.force_login(ub)
+        poll_b = self.client.get(reverse("api_community") + f"?room={room_id}&after_id=0")
+        self.assertEqual(poll_b.status_code, 200)
+        msgs_b = poll_b.json()["messages"]
+        self.assertEqual(len(msgs_b), 1)
+        self.assertFalse(msgs_b[0]["is_me"])
+        self.assertEqual(msgs_b[0]["sender_name"], "Farmer Alpha")
+
+        # Beta can download Alpha's chat attachment
+        self.assertEqual(self.client.get(d1["attachment_url"]).status_code, 200)
+
+        pdf_file = SimpleUploadedFile("soil_report.pdf", b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\n", content_type="application/pdf")
+        send2 = self.client.post(
+            reverse("api_community"),
+            {"action": "send", "room_id": room_id, "message": "Sharing report", "file": pdf_file},
+        )
+        self.assertEqual(send2.status_code, 201)
+        d2 = send2.json()
+        self.assertEqual(d2["attachment_kind"], "pdf")
+
+        # Alpha polls incrementally with after_id=d1["id"] and gets only Beta's new reply
+        self.client.force_login(ua)
+        inc_a = self.client.get(reverse("api_community") + f"?room={room_id}&after_id={d1['id']}")
+        self.assertEqual(inc_a.status_code, 200)
+        self.assertEqual(len(inc_a.json()["messages"]), 1)
+        self.assertEqual(inc_a.json()["messages"][0]["id"], d2["id"])
+
+        # Third farmer Gamma is blocked from reading, sending, or downloading files in Alpha-Beta DM room
+        self.client.force_login(uc)
+        self.assertEqual(self.client.get(reverse("api_community") + f"?room={room_id}").status_code, 403)
+        self.assertEqual(
+            self.client.post(
+                reverse("api_community"),
+                {"action": "send", "room_id": room_id, "message": "Snooping"},
+            ).status_code,
+            403,
+        )
+        self.assertEqual(self.client.get(d1["attachment_url"]).status_code, 403)
+        self.assertEqual(self.client.get(d2["attachment_url"]).status_code, 403)

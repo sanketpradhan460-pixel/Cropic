@@ -58,6 +58,10 @@ Approved farmers can connect directly with other verified farmers without exposi
    - Ask a peer for their `CS-XXXXXX` Farmer ID (shown on their dashboard card).
    - Type their `CS-XXXXXX` ID into the **Add by Farmer ID** box and press `+`.
    - CropSathi verifies the ID belongs to an approved farmer and opens a persistent 1-to-1 chat room backed by `CommunityMessage` in the database.
+5. **Real-Time WhatsApp Layout, Live Timestamps & Secure File Sharing**:
+   - Messages from other farmers appear on the **left** with their **name + Farmer ID** displayed at the top of the bubble; your own messages appear on the **right** with live local timestamps (`Asia/Kolkata`) and `✓✓`.
+   - New messages poll automatically every 2.5 seconds (`?after_id=`) with a live clock indicator in the room header.
+   - Use the **📎** paperclip button to send photos (`JPG`, `PNG`, `WebP`) or documents (`PDF`, `TXT`, `CSV`, `DOC`, `DOCX`, up to 5 MB). Attachments are stored under `media/community_files/` and served exclusively to authorized room participants via `protected_media`.
 
 ### B. Peer-to-Peer Farmer Market (`/#market` & `/api/market/`)
 1. **Browse Deals**: Filter live farmer listings by `All`, `Crop`, `Seed`, `Bio fertiliser`, `Chemical fertiliser`, or `Other`, and view live average asking prices per item/unit.
