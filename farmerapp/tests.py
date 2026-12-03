@@ -307,3 +307,46 @@ class CropSathiFarmerWorkflowTests(TestCase):
         self.assertEqual(room_get.status_code, 200)
         self.assertEqual(room_get.json()["current_room_title"], f2.full_name)
         self.assertTrue(any(r["room_id"] == room_id for r in room_get.json()["dm_rooms"]))
+
+    def test_health_endpoint_open_redirect_guidance_and_market_guards(self):
+        from farmerapp.views import _find_disease_guidance
+
+        health_resp = self.client.get(reverse("api_health"))
+        self.assertEqual(health_resp.status_code, 200)
+        self.assertTrue(health_resp.json()["database"]["ok"])
+
+        # Open redirect via //evil.com is rejected on farmerlogin
+        u = AuthUser.objects.create_user(username="sec@ex.com", email="sec@ex.com", password="StrongPassword#2026")
+        FarmerProfile.objects.create(
+            user=u, full_name="Sec Farmer", phone="9555555555", district="Nadia",
+            verification_status=FarmerProfile.STATUS_APPROVED,
+        )
+        login_resp = self.client.post(
+            reverse("login") + "?next=//evil.com",
+            {"email": "sec@ex.com", "password": "StrongPassword#2026"},
+        )
+        self.assertEqual(login_resp.status_code, 302)
+        self.assertEqual(login_resp["Location"], "/")
+
+        # Token-based disease guidance matching handles multi-word labels like Tomato Yellow Leaf Curl Virus
+        tomato = Crop.objects.create(name="Tomato", slug="tomato", category="Vegetable", is_active=True)
+        curl = Disease.objects.create(
+            crop=tomato,
+            code="leafcurl",
+            name="Leaf curl virus",
+            symptoms="Upward curling yellow leaves.",
+            treatment_guidance="Install yellow sticky traps.",
+            publication_status=Disease.STATUS_PUBLISHED,
+        )
+        self.assertEqual(_find_disease_guidance("Tomato — Tomato Yellow Leaf Curl Virus", tomato), curl)
+
+        # Market API rejects NaN/Infinity and invalid DELETE ids cleanly with 400
+        self.client.force_login(u)
+        nan_resp = self.client.post(
+            reverse("api_market"),
+            data='{"item_name": "Wheat", "quantity": "NaN", "price": "100"}',
+            content_type="application/json",
+        )
+        self.assertEqual(nan_resp.status_code, 400)
+        del_resp = self.client.delete(reverse("api_market") + "?id=invalid")
+        self.assertEqual(del_resp.status_code, 400)

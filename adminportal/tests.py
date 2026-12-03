@@ -183,3 +183,34 @@ class AdminPortalSecurityAndWorkflowTests(TestCase):
         self.assertIn("text/csv", csv_resp["Content-Type"])
         self.assertIn(b"Sita Devi", csv_resp.content)
         self.assertTrue(AuditLog.objects.filter(action="registrations_exported").exists())
+
+    def test_admin_api_validation_and_malformed_date_guards(self):
+        self.client.force_login(self.content_admin)
+        # Duplicate crop returns 409 instead of unhandled 500
+        c1 = self.client.post(
+            reverse("api_admin_crops"),
+            data='{"name": "Wheat"}',
+            content_type="application/json",
+        )
+        self.assertEqual(c1.status_code, 201)
+        c2 = self.client.post(
+            reverse("api_admin_crops"),
+            data='{"name": "Wheat"}',
+            content_type="application/json",
+        )
+        self.assertEqual(c2.status_code, 409)
+
+        # Invalid crop_id or missing disease fields return 400 cleanly
+        bad_dis = self.client.post(
+            reverse("api_admin_diseases"),
+            data='{"crop_id": "abc", "name": ""}',
+            content_type="application/json",
+        )
+        self.assertEqual(bad_dis.status_code, 400)
+
+        # Malformed date query params on reports/predictions do not raise 500
+        self.client.force_login(self.analyst)
+        rep_resp = self.client.get(reverse("adminportal:reports") + "?from=bad-date&to=2026-99-99")
+        self.assertEqual(rep_resp.status_code, 200)
+        pred_resp = self.client.get(reverse("adminportal:predictions") + "?from=invalid")
+        self.assertEqual(pred_resp.status_code, 200)

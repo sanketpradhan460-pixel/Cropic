@@ -173,19 +173,34 @@ def _client_ip(request: HttpRequest) -> str:
     return request.META.get("REMOTE_ADDR", "unknown")
 
 
+def _rate_limit_keys(request: HttpRequest, scope: str, identifier: str = "") -> list[str]:
+    clean_id = (identifier or "").strip().lower()
+    keys = [f"rl:{scope}:{_client_ip(request)}:{clean_id}"]
+    if clean_id:
+        keys.append(f"rl_acct:{scope}:{clean_id}")
+    return keys
+
+
 def is_rate_limited(request: HttpRequest, scope: str, identifier: str = "", limit: int = 8, window: int = 300) -> bool:
-    """Check whether login attempts for scope+IP+identifier exceeded limit."""
-    key = f"rl:{scope}:{_client_ip(request)}:{identifier.lower()}"
-    return (cache.get(key) or 0) >= limit
+    """Check whether login attempts for scope+IP+identifier or account exceeded limit."""
+    keys = _rate_limit_keys(request, scope, identifier)
+    if (cache.get(keys[0]) or 0) >= limit:
+        return True
+    if len(keys) > 1 and (cache.get(keys[1]) or 0) >= limit + 4:
+        return True
+    return False
 
 
 def record_failed_attempt(request: HttpRequest, scope: str, identifier: str = "", window: int = 300) -> int:
-    key = f"rl:{scope}:{_client_ip(request)}:{identifier.lower()}"
-    count = (cache.get(key) or 0) + 1
-    cache.set(key, count, timeout=window)
-    return count
+    keys = _rate_limit_keys(request, scope, identifier)
+    primary_count = (cache.get(keys[0]) or 0) + 1
+    cache.set(keys[0], primary_count, timeout=window)
+    if len(keys) > 1:
+        acct_count = (cache.get(keys[1]) or 0) + 1
+        cache.set(keys[1], acct_count, timeout=window)
+    return primary_count
 
 
 def clear_failed_attempts(request: HttpRequest, scope: str, identifier: str = "") -> None:
-    key = f"rl:{scope}:{_client_ip(request)}:{identifier.lower()}"
-    cache.delete(key)
+    for key in _rate_limit_keys(request, scope, identifier):
+        cache.delete(key)

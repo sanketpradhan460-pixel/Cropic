@@ -33,6 +33,7 @@ urlpatterns = [
     path("admin-portal/", include("adminportal.urls")),
 
     # Public / Farmer APIs
+    path("api/health/", farmerviews.api_health, name="api_health"),
     path("api/farmer/register/", farmerviews.api_farmer_register, name="api_farmer_register"),
     path("api/auth/login/", farmerviews.api_auth_login, name="api_auth_login"),
     path("api/auth/logout/", farmerviews.api_auth_logout, name="api_auth_logout"),

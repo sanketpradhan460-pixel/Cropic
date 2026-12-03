@@ -1,5 +1,5 @@
+from datetime import date, timedelta
 import csv
-from datetime import timedelta
 import json
 
 from django.contrib import messages
@@ -478,12 +478,23 @@ def reactivate_farmer_view(request, pk: int):
     return redirect("adminportal:farmer_detail", pk=pk)
 
 
+def _parse_iso_date(raw: str) -> str:
+    """Return validated YYYY-MM-DD date string or empty string if malformed."""
+    val = (raw or "").strip()
+    if not val:
+        return ""
+    try:
+        return date.fromisoformat(val).isoformat()
+    except ValueError:
+        return ""
+
+
 def _filtered_predictions(request):
     qs = CropPrediction.objects.select_related("farmer_profile", "user", "crop").order_by("-timestamp")
     search = request.GET.get("q", "").strip()
     crop_q = request.GET.get("crop", "").strip()
-    date_from = request.GET.get("from", "").strip()
-    date_to = request.GET.get("to", "").strip()
+    date_from = _parse_iso_date(request.GET.get("from", ""))
+    date_to = _parse_iso_date(request.GET.get("to", ""))
 
     if search:
         qs = qs.filter(
@@ -797,8 +808,8 @@ def feedback_view(request):
 @admin_role_required(ROLE_SUPER_ADMIN, ROLE_ANALYST, ROLE_VERIFICATION_ADMIN)
 def reports_view(request):
     """Date-filtered reports and CSV exports."""
-    date_from = request.GET.get("from", "").strip()
-    date_to = request.GET.get("to", "").strip()
+    date_from = _parse_iso_date(request.GET.get("from", ""))
+    date_to = _parse_iso_date(request.GET.get("to", ""))
 
     farmers_qs = FarmerProfile.objects.all()
     preds_qs = CropPrediction.objects.all()
@@ -841,8 +852,8 @@ def reports_view(request):
 
 @admin_role_required(ROLE_SUPER_ADMIN, ROLE_ANALYST, ROLE_VERIFICATION_ADMIN)
 def export_registrations_csv(request):
-    date_from = request.GET.get("from", "").strip()
-    date_to = request.GET.get("to", "").strip()
+    date_from = _parse_iso_date(request.GET.get("from", ""))
+    date_to = _parse_iso_date(request.GET.get("to", ""))
     qs = FarmerProfile.objects.select_related("user", "reviewed_by").order_by("-submitted_at")
     if date_from:
         qs = qs.filter(submitted_at__date__gte=date_from)
@@ -1173,22 +1184,46 @@ def api_crops(request):
     if not name:
         return JsonResponse({"error": "Crop name is required."}, status=400)
     if request.method == "PUT" and data.get("id"):
-        crop = get_object_or_404(Crop, pk=data["id"])
+        try:
+            crop_pk = int(data["id"])
+        except (TypeError, ValueError):
+            return JsonResponse({"error": "Invalid crop id."}, status=400)
+        crop = get_object_or_404(Crop, pk=crop_pk)
         crop.name = name
         crop.slug = slugify(name)
         crop.scientific_name = data.get("scientific_name", crop.scientific_name)
         crop.category = data.get("category", crop.category)
         crop.growing_season = data.get("growing_season", crop.growing_season)
         crop.description = data.get("description", crop.description)
-        crop.save()
+        try:
+            crop.save()
+        except IntegrityError:
+            return JsonResponse({"error": f"A crop named '{name}' already exists."}, status=409)
+        log_audit_event(
+            actor=request.user,
+            action="crop_updated",
+            entity_type="Crop",
+            entity_id=crop.pk,
+            summary=f"Updated crop '{crop.name}' via API.",
+        )
         return JsonResponse({"id": crop.pk, "name": crop.name})
-    crop = Crop.objects.create(
-        name=name,
-        slug=slugify(name),
-        scientific_name=data.get("scientific_name", ""),
-        category=data.get("category", "Food Crop"),
-        growing_season=data.get("growing_season", ""),
-        description=data.get("description", ""),
+    try:
+        crop = Crop.objects.create(
+            name=name,
+            slug=slugify(name),
+            scientific_name=data.get("scientific_name", ""),
+            category=data.get("category", "Food Crop"),
+            growing_season=data.get("growing_season", ""),
+            description=data.get("description", ""),
+        )
+    except IntegrityError:
+        return JsonResponse({"error": f"A crop named '{name}' already exists."}, status=409)
+    log_audit_event(
+        actor=request.user,
+        action="crop_created",
+        entity_type="Crop",
+        entity_id=crop.pk,
+        summary=f"Created crop '{crop.name}' via API.",
     )
     return JsonResponse({"id": crop.pk, "name": crop.name}, status=201)
 
@@ -1208,25 +1243,66 @@ def api_diseases(request):
         data = json.loads(request.body.decode("utf-8"))
     except Exception:
         return JsonResponse({"error": "Invalid JSON."}, status=400)
-    crop = get_object_or_404(Crop, pk=data.get("crop_id"))
+    try:
+        crop_pk = int(data.get("crop_id"))
+    except (TypeError, ValueError):
+        return JsonResponse({"error": "Valid crop_id is required."}, status=400)
+    crop = get_object_or_404(Crop, pk=crop_pk)
+    pub_status = data.get("publication_status")
+    valid_statuses = (Disease.STATUS_DRAFT, Disease.STATUS_PUBLISHED, Disease.STATUS_ARCHIVED)
     if request.method == "PUT" and data.get("id"):
-        d = get_object_or_404(Disease, pk=data["id"])
+        try:
+            dis_pk = int(data["id"])
+        except (TypeError, ValueError):
+            return JsonResponse({"error": "Invalid disease id."}, status=400)
+        d = get_object_or_404(Disease, pk=dis_pk)
         d.crop = crop
-        d.name = data.get("name", d.name)
-        d.symptoms = data.get("symptoms", d.symptoms)
+        d.name = (data.get("name") or d.name).strip()
+        d.symptoms = (data.get("symptoms") or d.symptoms).strip()
         d.prevention = data.get("prevention", d.prevention)
-        d.treatment_guidance = data.get("treatment_guidance", d.treatment_guidance)
-        d.publication_status = data.get("publication_status", d.publication_status)
-        d.save()
+        d.treatment_guidance = (data.get("treatment_guidance") or d.treatment_guidance).strip()
+        if pub_status in valid_statuses:
+            d.publication_status = pub_status
+        if not d.name or not d.symptoms or not d.treatment_guidance:
+            return JsonResponse({"error": "Disease name, symptoms, and treatment_guidance cannot be empty."}, status=400)
+        try:
+            d.save()
+        except IntegrityError:
+            return JsonResponse({"error": f"'{d.name}' already exists for {crop.name}."}, status=409)
+        log_audit_event(
+            actor=request.user,
+            action="disease_updated",
+            entity_type="Disease",
+            entity_id=d.pk,
+            summary=f"Updated disease '{d.name}' via API.",
+        )
         return JsonResponse({"id": d.pk, "name": d.name})
-    d = Disease.objects.create(
-        crop=crop,
-        name=data.get("name", "").strip(),
-        code=data.get("code", ""),
-        symptoms=data.get("symptoms", ""),
-        prevention=data.get("prevention", ""),
-        treatment_guidance=data.get("treatment_guidance", ""),
-        publication_status=data.get("publication_status", Disease.STATUS_DRAFT),
+    name = (data.get("name") or "").strip()
+    symptoms = (data.get("symptoms") or "").strip()
+    treatment_guidance = (data.get("treatment_guidance") or "").strip()
+    if not name or not symptoms or not treatment_guidance:
+        return JsonResponse(
+            {"error": "Disease name, symptoms, and treatment_guidance are required."},
+            status=400,
+        )
+    try:
+        d = Disease.objects.create(
+            crop=crop,
+            name=name,
+            code=(data.get("code") or "").strip(),
+            symptoms=symptoms,
+            prevention=data.get("prevention", ""),
+            treatment_guidance=treatment_guidance,
+            publication_status=pub_status if pub_status in valid_statuses else Disease.STATUS_DRAFT,
+        )
+    except IntegrityError:
+        return JsonResponse({"error": f"'{name}' already exists for {crop.name}."}, status=409)
+    log_audit_event(
+        actor=request.user,
+        action="disease_created",
+        entity_type="Disease",
+        entity_id=d.pk,
+        summary=f"Created disease '{d.name}' via API.",
     )
     return JsonResponse({"id": d.pk, "name": d.name}, status=201)
 

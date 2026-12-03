@@ -10,12 +10,13 @@ from django.contrib.auth.models import User as AuthUser
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
-from django.db import transaction
+from django.db import connection, transaction
 from django.db.models import Avg, Count, Q
 from django.http import FileResponse, Http404, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils._os import safe_join
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.text import slugify
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
@@ -112,12 +113,15 @@ def _find_disease_guidance(predicted_label: str, crop_obj: Crop | None = None) -
         qs_crop = qs
 
     lowered = predicted_label.lower()
-    for disease in qs_crop:
-        if disease.name.lower() in lowered or (disease.code and disease.code.lower() in lowered):
-            return disease
-    for disease in qs:
-        if disease.name.lower() in lowered or (disease.code and disease.code.lower() in lowered):
-            return disease
+    for candidate_qs in (qs_crop, qs):
+        for disease in candidate_qs:
+            dname = disease.name.lower()
+            if dname in lowered or (disease.code and disease.code.lower() in lowered):
+                return disease
+        for disease in candidate_qs:
+            tokens = [tok for tok in disease.name.lower().split() if len(tok) > 2]
+            if tokens and all(tok in lowered for tok in tokens):
+                return disease
     return None
 
 
@@ -406,7 +410,11 @@ def farmerlogin(request):
         return redirect("index")
 
     next_url = request.GET.get("next") or request.POST.get("next") or "/"
-    if not next_url.startswith("/"):
+    if not url_has_allowed_host_and_scheme(
+        next_url,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
         next_url = "/"
 
     if request.method == "POST":
@@ -701,6 +709,32 @@ def chatbot(request):
 
 
 # ---------- JSON APIs for CropSathi Interactive Experience ----------
+
+@require_GET
+def api_health(request):
+    """GET /api/health/ — database connectivity and ML inference readiness probe."""
+    db_ok = True
+    db_error = ""
+    try:
+        connection.ensure_connection()
+    except Exception as exc:
+        db_ok = False
+        db_error = str(exc)
+
+    inference = get_inference_status()
+    payload = {
+        "status": "ok" if db_ok else "degraded",
+        "database": {"ok": db_ok, "error": db_error} if not db_ok else {"ok": True},
+        "inference": {
+            "ready": inference["inference_ready"],
+            "mock_mode": inference.get("mock_mode", False),
+            "model_version": inference["model_version"],
+            "model_file_present": inference["model_file_present"],
+            "tensorflow_installed": inference["tensorflow_installed"],
+        },
+    }
+    return JsonResponse(payload, status=200 if db_ok else 503)
+
 
 @require_POST
 def api_farmer_register(request):
@@ -1055,7 +1089,11 @@ def api_market(request):
         return JsonResponse({"error": "Please sign in as an approved farmer to post or remove listings."}, status=401)
 
     if request.method == "DELETE":
-        listing_id = request.GET.get("id")
+        raw_id = request.GET.get("id")
+        try:
+            listing_id = int(raw_id)
+        except (TypeError, ValueError):
+            return JsonResponse({"error": "Valid listing id is required."}, status=400)
         listing = get_object_or_404(MarketListing, pk=listing_id, farmer=farmer)
         listing.is_active = False
         listing.save(update_fields=["is_active"])
@@ -1077,7 +1115,13 @@ def api_market(request):
     except (InvalidOperation, TypeError):
         return JsonResponse({"error": "Enter valid numeric quantity and price."}, status=400)
 
-    if not item_name or quantity <= 0 or price <= 0:
+    if (
+        not item_name
+        or not quantity.is_finite()
+        or not price.is_finite()
+        or quantity <= 0
+        or price <= 0
+    ):
         return JsonResponse({"error": "Item, positive quantity, and positive price are required."}, status=400)
     if category not in dict(MarketListing.CATEGORY_CHOICES):
         category = "other"

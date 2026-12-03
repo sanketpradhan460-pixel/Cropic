@@ -13,6 +13,9 @@ from django.conf import settings
 import numpy as np
 from PIL import Image, ImageOps
 
+# Guard against decompression-bomb images (e.g. small compressed file expanding to huge dimensions)
+Image.MAX_IMAGE_PIXELS = 25_000_000
+
 logger = logging.getLogger(__name__)
 
 HDF5_SIGNATURE = b"\x89HDF\r\n\x1a\n"
@@ -399,7 +402,7 @@ def _generate_mock_probabilities(
 ) -> np.ndarray:
     """Generate fast deterministic probabilities without importing TensorFlow or loading weights."""
     num_classes = max(len(labels), (max(labels.keys()) + 1) if labels else 1)
-    probs = np.full(num_classes, 0.001, dtype=np.float64)
+    probs = np.zeros(num_classes, dtype=np.float64)
 
     tokens = _crop_tokens(crop_hint)
     matching_indices = [
