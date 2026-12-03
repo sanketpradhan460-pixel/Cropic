@@ -1,0 +1,33 @@
+# Virtual environments & caches
+.venv/
+venv/
+myenv/
+__pycache__/
+*.py[cod]
+*.log
+
+# Local secrets & environment files
+.env
+.env.*
+!.env.example
+
+# Version control & Vercel local link
+.git/
+.vercel/
+
+# Local databases & dev uploads (production uses Neon Postgres + Private Blob)
+db.sqlite3
+media/
+staticfiles/
+
+# Datasets, backups, docs & private notes
+dataset/
+screenshots/
+farmer.ppt
+*.pdf
+model_inception.backup.h5
+CROPSATHI_HACKATHON_NOTES.txt
+
+# OS artifacts
+.DS_Store
+Thumbs.db
