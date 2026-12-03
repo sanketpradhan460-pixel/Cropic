@@ -15,7 +15,7 @@
             <label for="crop" style="margin-top:0">Crop</label>
             <select id="crop" name="crop">
               {% for c in crops %}
-                <option value="{{ c.name }}" {% if farmer.primary_crop|lower == c.name|lower %}selected{% endif %}>{{ c.name }}</option>
+                <option value="{{ c.name }}" data-ml="{{ c.is_ml_supported|yesno:'1,0' }}" {% if farmer.primary_crop|lower == c.name|lower %}selected{% endif %}>{{ c.name }}{% if not c.is_ml_supported %} (KB only){% endif %}</option>
               {% endfor %}
             </select>
           </div>

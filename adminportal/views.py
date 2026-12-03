@@ -11,7 +11,7 @@ from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
 from django.db.models.functions import TruncDate
-from django.http import HttpResponse, JsonResponse
+from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.text import slugify
@@ -583,6 +583,7 @@ def crops_view(request):
         growing_season = (request.POST.get("growing_season") or "").strip()
         description = (request.POST.get("description") or "").strip()
         supported = (request.POST.get("supported_disease_classes") or "").strip()
+        is_ml_supported = request.POST.get("is_ml_supported") in ("1", "true", "on", "yes")
 
         if not name:
             messages.error(request, "Crop name is required.")
@@ -598,6 +599,7 @@ def crops_view(request):
                 crop.growing_season = growing_season
                 crop.description = description
                 crop.supported_disease_classes = supported
+                crop.is_ml_supported = is_ml_supported
                 crop.save()
                 log_audit_event(
                     actor=request.user,
@@ -616,6 +618,7 @@ def crops_view(request):
                     growing_season=growing_season,
                     description=description,
                     supported_disease_classes=supported,
+                    is_ml_supported=is_ml_supported,
                 )
                 log_audit_event(
                     actor=request.user,
@@ -948,6 +951,11 @@ def settings_view(request):
                         messages.error(request, err)
             return redirect("adminportal:settings")
 
+        if form_type in ("create_admin", "update_role") and not is_super:
+            return HttpResponseForbidden(
+                render(request, "adminportal/403.html", {"required_roles": [ROLE_SUPER_ADMIN]}).content
+            )
+
         if form_type == "create_admin" and is_super:
             username = (request.POST.get("username") or "").strip()
             email = (request.POST.get("email") or "").strip().lower()
@@ -990,18 +998,36 @@ def settings_view(request):
             target = get_object_or_404(AuthUser, pk=request.POST.get("user_id"))
             role_name = request.POST.get("role")
             if role_name in ALL_ADMIN_ROLES:
+                was_super = target.is_superuser or target.groups.filter(name=ROLE_SUPER_ADMIN).exists()
+                if was_super and role_name != ROLE_SUPER_ADMIN:
+                    other_super_exists = (
+                        AuthUser.objects.filter(is_active=True)
+                        .filter(Q(is_superuser=True) | Q(groups__name=ROLE_SUPER_ADMIN))
+                        .exclude(pk=target.pk)
+                        .distinct()
+                        .exists()
+                    )
+                    if not other_super_exists:
+                        messages.error(
+                            request,
+                            "Cannot demote the last active Super Admin. Assign another Super Admin first.",
+                        )
+                        return redirect("adminportal:settings")
+
                 groups = ensure_admin_roles()
-                target.groups.remove(*groups.values())
-                target.groups.add(groups[role_name])
-                target.is_staff = True
-                target.save(update_fields=["is_staff"])
-                log_audit_event(
-                    actor=request.user,
-                    action="admin_role_updated",
-                    entity_type="AuthUser",
-                    entity_id=target.pk,
-                    summary=f"Updated admin '{target.username}' role to '{role_name}'.",
-                )
+                with transaction.atomic():
+                    target.groups.remove(*groups.values())
+                    target.groups.add(groups[role_name])
+                    target.is_staff = True
+                    target.is_superuser = role_name == ROLE_SUPER_ADMIN
+                    target.save(update_fields=["is_staff", "is_superuser"])
+                    log_audit_event(
+                        actor=request.user,
+                        action="admin_role_updated",
+                        entity_type="AuthUser",
+                        entity_id=target.pk,
+                        summary=f"Updated admin '{target.username}' role to '{role_name}'.",
+                    )
                 messages.success(request, f"Updated role for {target.username}.")
             return redirect("adminportal:settings")
 

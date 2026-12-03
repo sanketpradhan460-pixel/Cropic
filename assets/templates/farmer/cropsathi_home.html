@@ -68,11 +68,11 @@
       <div class="row">
         <select id="cropSelect">
           {% for c in crops %}
-            <option value="{{ c.name }}" {% if approved_profile and approved_profile.primary_crop|lower == c.name|lower %}selected{% endif %}>{{ c.name }}</option>
+            <option value="{{ c.name }}" data-ml="{{ c.is_ml_supported|yesno:'1,0' }}" {% if approved_profile and approved_profile.primary_crop|lower == c.name|lower %}selected{% endif %}>{{ c.name }}{% if not c.is_ml_supported %} (KB only){% endif %}</option>
           {% empty %}
-            <option value="Rice">Rice</option>
-            <option value="Potato">Potato</option>
-            <option value="Tomato">Tomato</option>
+            <option value="Potato" data-ml="1">Potato</option>
+            <option value="Tomato" data-ml="1">Tomato</option>
+            <option value="Rice" data-ml="0">Rice (KB only)</option>
           {% endfor %}
         </select>
         {% if inference_status.inference_ready %}
@@ -80,6 +80,9 @@
         {% else %}
           <span class="pill y" id="engPill">Prediction service unavailable</span>
         {% endif %}
+      </div>
+      <div class="alert" id="cropMlNote" style="display:none;margin-top:8px">
+        Selected crop is in the disease knowledge base, not in the 29-class CNN weights yet. Analysis will warn instead of guessing a crop-specific disease.
       </div>
       <p></p>
       <label class="drop" for="leafFile">
@@ -236,7 +239,7 @@
 
 <section id="market">
   <h2 data-i="mkT">Prices &amp; Market</h2>
-  <p class="sub" data-i="mkS">Buy and sell crops, seed and bio fertiliser directly with farmers.</p>
+  <p class="sub" data-i="mkS">Peer-to-peer farmer listing board to share crop, seed, and input asking prices. Sign in with an approved Farmer ID to view seller IDs or post a listing.</p>
   <div class="tabs">
     <button type="button" class="btn" id="tabBrowse" data-i="t1">Browse deals</button>
     <button type="button" class="btn o" id="tabPost" data-i="t2">Post a listing</button>
@@ -260,7 +263,7 @@
     <div class="grid cc" id="mktGrid" style="margin-top:12px"></div>
     <p class="sub" style="margin-top:12px" data-i="mEco">Prefer bio fertiliser, compost and neem products. They protect soil and water.</p>
     <div class="row">
-      <b data-i="mOff">Official mandi rates:</b>
+      <b data-i="mOff">Official mandi portals (external links):</b>
       <a class="btn o" href="https://agmarknet.gov.in" target="_blank" rel="noopener noreferrer">Agmarknet ↗</a>
       <a class="btn o" href="https://enam.gov.in" target="_blank" rel="noopener noreferrer">e-NAM ↗</a>
     </div>
@@ -359,6 +362,18 @@
   }
 
   // Leaf upload & server diagnose
+  var cropSelect = document.getElementById("cropSelect");
+  var cropMlNote = document.getElementById("cropMlNote");
+  function syncCropMlNote(){
+    if(!cropSelect || !cropMlNote) return;
+    var opt = cropSelect.options[cropSelect.selectedIndex];
+    cropMlNote.style.display = (opt && opt.dataset.ml === "0") ? "block" : "none";
+  }
+  if(cropSelect){
+    cropSelect.addEventListener("change", syncCropMlNote);
+    syncCropMlNote();
+  }
+
   var leafFile = document.getElementById("leafFile");
   var leafPreview = document.getElementById("leafPreview");
   var dropHint = document.getElementById("dropHint");
@@ -700,20 +715,21 @@
     if(!res.ok) return;
     var data = await res.json();
     var avgRow = document.getElementById("mktAvgRow");
-    if(!(data.averages || []).length){
-      avgRow.innerHTML = '<span class="sub">No listings yet. Approved farmers can post the first deal.</span>';
-    } else {
-      avgRow.innerHTML = data.averages.map(function(a){
-        return '<span class="pill g">' + a.item_name + ' · ₹' + Math.round(a.avg_price) + '/' + a.unit + ' · ' + a.listing_count + '</span>';
-      }).join("");
-    }
     var catLabels = {crop:"Crop", seed:"Seed", bio:"Bio", chem:"Chem", other:"Other"};
+    avgRow.innerHTML = (data.averages || []).length
+      ? data.averages.map(function(a){
+          return '<span class="pill g">' + escHtml(a.item_name) + ' · ₹' + Math.round(a.avg_price) + '/' + escHtml(a.unit) + ' · ' + a.listing_count + '</span>';
+        }).join("")
+      : '<span class="sub">No listings yet. Approved farmers can post the first deal.</span>';
     document.getElementById("mktGrid").innerHTML = (data.listings || []).map(function(x){
+      var sellerLine = x.seller_code
+        ? 'Seller: ' + escHtml(x.seller_name) + ' (' + escHtml(x.seller_code) + ') · ' + escHtml(x.district)
+        : 'Seller: ' + escHtml(x.seller_name || "Verified Farmer") + ' · ' + escHtml(x.district) + ' (Sign in for ID)';
       return '<div class="card">' +
-        '<div class="row" style="justify-content:space-between"><b>' + x.item_name + '</b><span class="pill' + (x.category === "bio" ? ' g' : '') + '">' + (catLabels[x.category] || "Item") + '</span></div>' +
-        '<div style="font-size:24px;font-weight:800;color:var(--g)">₹' + x.price + ' <small style="font-size:13px;color:var(--mu)">/ ' + x.unit + '</small></div>' +
-        '<div>' + x.quantity + ' ' + x.unit + '</div>' +
-        '<div class="sub" style="margin:4px 0">Seller: ' + x.seller_name + ' (' + x.seller_code + ') · ' + x.district + '</div>' +
+        '<div class="row" style="justify-content:space-between"><b>' + escHtml(x.item_name) + '</b><span class="pill' + (x.category === "bio" ? ' g' : '') + '">' + escHtml(catLabels[x.category] || "Item") + '</span></div>' +
+        '<div style="font-size:24px;font-weight:800;color:var(--g)">₹' + escHtml(x.price) + ' <small style="font-size:13px;color:var(--mu)">/ ' + escHtml(x.unit) + '</small></div>' +
+        '<div>' + escHtml(x.quantity) + ' ' + escHtml(x.unit) + '</div>' +
+        '<div class="sub" style="margin:4px 0">' + sellerLine + '</div>' +
         (x.is_mine ? '<button type="button" class="btn r sm" data-del="' + x.id + '">Remove</button>' : '') +
         '</div>';
     }).join("");

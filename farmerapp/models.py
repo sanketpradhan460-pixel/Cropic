@@ -11,12 +11,11 @@ def generate_farmer_code() -> str:
 
 
 class User(models.Model):
-    """Legacy farmer table preserved for backwards compatibility with existing records."""
+    """Legacy farmer table preserved for backwards compatibility with existing non-credential columns."""
 
     user_id = models.AutoField(primary_key=True)
     user_name = models.CharField(max_length=50)
     user_email = models.EmailField(max_length=50)
-    user_password = models.CharField(max_length=50)
     user_phone = models.CharField(max_length=50)
     user_location = models.CharField(max_length=50, default="Unknown")
     user_profile = models.ImageField(upload_to="images/user")
@@ -148,6 +147,11 @@ class Crop(models.Model):
         blank=True,
         default="",
         help_text="Comma-separated supported disease labels or codes.",
+    )
+    is_ml_supported = models.BooleanField(
+        default=False,
+        db_index=True,
+        help_text="Whether the currently shipped Inception CNN classifier covers this crop.",
     )
     is_active = models.BooleanField(default=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)

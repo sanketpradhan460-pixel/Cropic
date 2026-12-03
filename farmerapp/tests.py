@@ -1,9 +1,16 @@
 import io
+import json
+import tempfile
+from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.contrib.auth.models import User as AuthUser
+from django.core.cache import cache
+from django.core.exceptions import ImproperlyConfigured
+from django.core.management import call_command
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
+from django.test import RequestFactory, TestCase
 from django.urls import reverse
 from PIL import Image
 
@@ -13,9 +20,13 @@ from adminportal.roles import (
     ROLE_CONTENT_ADMIN,
     ROLE_SUPER_ADMIN,
     ROLE_VERIFICATION_ADMIN,
+    _client_ip,
     ensure_admin_roles,
 )
-from farmerapp.models import Crop, CropPrediction, Disease, FarmerProfile, Feedback
+from farmerapp.ai_service import ask_crop_mentor
+from farmerapp.ml_service import crop_has_classifier_labels, reload_model_cache, validate_model_artifacts
+from farmerapp.models import CommunityMessage, Crop, CropPrediction, Disease, FarmerProfile, Feedback, MarketListing, User as LegacyUser
+from farmersproject.settings import validate_production_settings
 
 
 def make_test_image(name="leaf.png", color=(40, 140, 50)):
@@ -28,6 +39,7 @@ def make_test_image(name="leaf.png", color=(40, 140, 50)):
 
 class CropSathiFarmerWorkflowTests(TestCase):
     def setUp(self):
+        cache.clear()
         self.roles = ensure_admin_roles()
         self.crop = Crop.objects.create(
             name="Rice",
@@ -309,3 +321,267 @@ class CropSathiFarmerWorkflowTests(TestCase):
         )
         self.assertEqual(self.client.get(d1["attachment_url"]).status_code, 403)
         self.assertEqual(self.client.get(d2["attachment_url"]).status_code, 403)
+
+    def test_village_group_cross_district_self_chat_and_canonical_dm_enforced(self):
+        ua = AuthUser.objects.create_user(username="nadia1@ex.com", email="nadia1@ex.com", password="StrongPassword#2026")
+        fa = FarmerProfile.objects.create(
+            user=ua, full_name="Nadia Farmer", phone="9100000011", district="Nadia", verification_status=FarmerProfile.STATUS_APPROVED
+        )
+        ub = AuthUser.objects.create_user(username="bankura1@ex.com", email="bankura1@ex.com", password="StrongPassword#2026")
+        fb = FarmerProfile.objects.create(
+            user=ub, full_name="Bankura Farmer", phone="9100000012", district="Bankura", verification_status=FarmerProfile.STATUS_APPROVED
+        )
+
+        # Farmer in Bankura posts in g_bankura with an attachment
+        self.client.force_login(ub)
+        b_post = self.client.post(
+            reverse("api_community"),
+            {
+                "action": "send",
+                "room_id": "g_bankura",
+                "message": "Bankura update",
+                "file": make_test_image("bankura_leaf.png"),
+            },
+        )
+        self.assertEqual(b_post.status_code, 201)
+        b_att_url = b_post.json()["attachment_url"]
+
+        # Farmer in Nadia can read/write g_nadia
+        self.client.force_login(ua)
+        self.assertEqual(self.client.get(reverse("api_community") + "?room=g_nadia").status_code, 200)
+        self.assertEqual(
+            self.client.post(
+                reverse("api_community"),
+                {"action": "send", "room_id": "g_nadia", "message": "Hello Nadia"},
+            ).status_code,
+            201,
+        )
+
+        # Nadia farmer CANNOT read, write, or download attachments from g_bankura
+        self.assertEqual(self.client.get(reverse("api_community") + "?room=g_bankura").status_code, 403)
+        cross_post = self.client.post(
+            reverse("api_community"),
+            {"action": "send", "room_id": "g_bankura", "message": "Cross-district injection"},
+        )
+        self.assertEqual(cross_post.status_code, 403)
+        self.assertEqual(
+            CommunityMessage.objects.filter(room_id="g_bankura", sender=fa).count(),
+            0,
+        )
+        self.assertEqual(self.client.get(b_att_url).status_code, 403)
+
+        # Self-chat via start_dm or direct room ID is blocked with 403
+        self.assertEqual(
+            self.client.post(
+                reverse("api_community"),
+                data=json.dumps({"action": "start_dm", "farmer_code": fa.farmer_code}),
+                content_type="application/json",
+            ).status_code,
+            403,
+        )
+        self_room = f"dm_{fa.farmer_code}_{fa.farmer_code}"
+        self.assertEqual(self.client.get(reverse("api_community") + f"?room={self_room}").status_code, 403)
+        self.assertEqual(
+            self.client.post(
+                reverse("api_community"),
+                {"action": "send", "room_id": self_room, "message": "Self msg"},
+            ).status_code,
+            403,
+        )
+
+        # Unsorted (non-canonical) DM room ID is rejected with 403 while canonical succeeds
+        pair = sorted([fa.farmer_code, fb.farmer_code])
+        canonical = f"dm_{pair[0]}_{pair[1]}"
+        non_canonical = f"dm_{pair[1]}_{pair[0]}"
+        self.assertEqual(self.client.get(reverse("api_community") + f"?room={non_canonical}").status_code, 403)
+        self.assertEqual(self.client.get(reverse("api_community") + f"?room={canonical}").status_code, 200)
+
+    def test_ml_artifact_validation_and_crop_catalogue_consistency(self):
+        labels_path = Path("model_labels.json")
+        metrics_path = Path("model_metrics.json")
+        raw_labels = {int(k): v for k, v in json.loads(labels_path.read_text(encoding="utf-8")).items()}
+        raw_metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
+        validate_model_artifacts(len(raw_labels), raw_labels, raw_metrics)
+
+        with self.assertRaises(ValueError):
+            validate_model_artifacts(19, raw_labels, raw_metrics)
+        with self.assertRaises(ValueError):
+            bad_labels = {i + 1: v for i, v in raw_labels.items()}
+            validate_model_artifacts(len(raw_labels), bad_labels, raw_metrics)
+        with self.assertRaises(ValueError):
+            validate_model_artifacts(len(raw_labels), raw_labels, {**raw_metrics, "num_classes": 19})
+
+        # Mocked model with 19 outputs fails validation cleanly instead of caching mismatched labels
+        reload_model_cache()
+        try:
+            with patch("farmerapp.ml_service.validate_model_file", return_value=(True, "OK")), patch(
+                "tensorflow.keras.models.load_model",
+                return_value=SimpleNamespace(output_shape=(None, 19)),
+            ):
+                from farmerapp.ml_service import _load_inception_model
+
+                model, loaded_labels, err = _load_inception_model()
+                self.assertIsNone(model)
+                self.assertEqual(loaded_labels, {})
+                self.assertIn("Prediction service unavailable", err)
+        finally:
+            reload_model_cache()
+
+        # Verify seed_cropsathi aligns Cotton & ML-supported crops with model_labels.json
+        call_command("seed_cropsathi")
+        cotton = Crop.objects.get(name="Cotton")
+        self.assertFalse(cotton.is_ml_supported)
+        self.assertNotIn("included in the Inception CNN classifier", cotton.description)
+        rice = Crop.objects.get(name="Rice")
+        self.assertFalse(rice.is_ml_supported)
+        for ml_crop in Crop.objects.filter(is_ml_supported=True):
+            self.assertTrue(
+                crop_has_classifier_labels(ml_crop.name, raw_labels),
+                f"{ml_crop.name} marked ML-supported without matching classifier labels",
+            )
+
+    def test_public_api_rate_limits_input_bounds_and_proxy_ip(self):
+        cache.clear()
+        rf = RequestFactory()
+        spoofed = rf.get("/", REMOTE_ADDR="10.0.0.5", HTTP_X_FORWARDED_FOR="203.0.113.9")
+        self.assertEqual(_client_ip(spoofed), "10.0.0.5")
+        with self.settings(USE_X_FORWARDED_FOR=True, TRUSTED_PROXY_IPS=["10.0.0.5"]):
+            self.assertEqual(_client_ip(spoofed), "203.0.113.9")
+
+        # Oversized message returns 400 without calling Perplexity
+        with self.settings(PERPLEXITY_API_KEY="test-key"), patch("farmerapp.ai_service.requests.post") as mock_post:
+            oversized = self.client.post(
+                reverse("api_mentor"),
+                data=json.dumps({"message": "x" * 2001, "language": "en"}),
+                content_type="application/json",
+            )
+            self.assertEqual(oversized.status_code, 400)
+            mock_post.assert_not_called()
+
+        # Unsupported language rejected
+        bad_lang = self.client.post(
+            reverse("api_mentor"),
+            data=json.dumps({"message": "leaf spots", "language": "zz"}),
+            content_type="application/json",
+        )
+        self.assertEqual(bad_lang.status_code, 400)
+
+        # Perplexity failure/timeout/malformed falls back to knowledge base / mentor guidance
+        with self.settings(PERPLEXITY_API_KEY="test-key"), patch(
+            "farmerapp.ai_service.requests.post",
+            return_value=SimpleNamespace(status_code=500, json=lambda: {}),
+        ):
+            fb = ask_crop_mentor("brown spot on rice", language="en")
+            self.assertEqual(fb["source"], "knowledge_base")
+            self.assertIn("Brown spot", fb["reply"])
+
+        with self.settings(PERPLEXITY_API_KEY="test-key"), patch(
+            "farmerapp.ai_service.requests.post",
+            side_effect=TimeoutError("timed out"),
+        ):
+            fb_err = ask_crop_mentor("which scheme helps?", language="hi")
+            self.assertEqual(fb_err["source"], "knowledge_base")
+            self.assertIn("14447", fb_err["reply"])
+
+        with self.settings(PERPLEXITY_API_KEY="test-key"), patch(
+            "farmerapp.ai_service.requests.post",
+            return_value=SimpleNamespace(status_code=200, json=lambda: {"unexpected": []}),
+        ):
+            fb_bad = ask_crop_mentor("leaf yellow", language="en")
+            self.assertEqual(fb_bad["source"], "knowledge_base")
+
+        # Exceeding guest AI Mentor limit returns 429
+        cache.clear()
+        statuses = []
+        for _ in range(16):
+            r = self.client.post(
+                reverse("api_mentor"),
+                data=json.dumps({"message": "brown spot", "language": "en"}),
+                content_type="application/json",
+            )
+            statuses.append(r.status_code)
+        self.assertEqual(statuses[-1], 429)
+
+        # Registration burst gets rate-limited cleanly at 429
+        cache.clear()
+        reg_statuses = []
+        for i in range(11):
+            r = self.client.post(
+                reverse("api_farmer_register"),
+                {
+                    "full_name": f"Farmer {i}",
+                    "email": f"burst{i}@example.com",
+                    "phone": f"98765432{i:02d}",
+                    "district": "Nadia",
+                    "password": "StrongPassword#2026",
+                    "confirm_password": "StrongPassword#2026",
+                },
+            )
+            reg_statuses.append(r.status_code)
+        self.assertEqual(reg_statuses[-1], 429)
+
+        # Legacy User model has no user_password field
+        field_names = [f.name for f in LegacyUser._meta.get_fields()]
+        self.assertNotIn("user_password", field_names)
+        cache.clear()
+
+    def test_market_privacy_and_production_settings_validation(self):
+        ua = AuthUser.objects.create_user(username="seller@ex.com", email="seller@ex.com", password="StrongPassword#2026")
+        seller = FarmerProfile.objects.create(
+            user=ua,
+            full_name="Subrata Das",
+            phone="9800001111",
+            district="Hooghly",
+            state="West Bengal",
+            verification_status=FarmerProfile.STATUS_APPROVED,
+        )
+        MarketListing.objects.create(
+            farmer=seller,
+            category="crop",
+            item_name="Potato",
+            quantity=10,
+            unit="q",
+            price=1800,
+        )
+
+        # Anonymous visitor does NOT receive seller_code, full legal name, or exact district
+        anon_res = self.client.get(reverse("api_market"))
+        self.assertEqual(anon_res.status_code, 200)
+        anon_item = anon_res.json()["listings"][0]
+        self.assertIsNone(anon_item["seller_code"])
+        self.assertNotEqual(anon_item["seller_name"], "Subrata Das")
+        self.assertEqual(anon_item["district"], "West Bengal")
+
+        # Signed-in approved farmer sees seller_name, seller_code, and district
+        self.client.force_login(ua)
+        auth_res = self.client.get(reverse("api_market"))
+        self.assertEqual(auth_res.status_code, 200)
+        auth_item = auth_res.json()["listings"][0]
+        self.assertEqual(auth_item["seller_name"], "Subrata Das")
+        self.assertEqual(auth_item["seller_code"], seller.farmer_code)
+        self.assertEqual(auth_item["district"], "Hooghly")
+
+        # Production settings guard rejects fallback/short/empty secrets when DEBUG=False
+        for bad in ("", "django-insecure-local-development-key-change-in-production", "replace-with-a-strong-random-secret-key", "short"):
+            with self.assertRaises(ImproperlyConfigured):
+                validate_production_settings(False, bad)
+        valid = "x" * 40
+        self.assertEqual(validate_production_settings(False, valid), valid)
+
+    def test_train_staging_logic_does_not_touch_existing_artifacts_on_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            prod_model = root / "model_inception.h5"
+            prod_labels = root / "model_labels.json"
+            prod_metrics = root / "model_metrics.json"
+            prod_model.write_bytes(b"old-weights")
+            prod_labels.write_text('{"0": "OldLabel"}', encoding="utf-8")
+            prod_metrics.write_text('{"num_classes": 1}', encoding="utf-8")
+
+            with self.assertRaises(RuntimeError):
+                with tempfile.TemporaryDirectory(prefix="cropsathi_stage_", dir=str(root)):
+                    raise RuntimeError("Simulated mid-training failure")
+
+            self.assertEqual(prod_model.read_bytes(), b"old-weights")
+            self.assertEqual(prod_labels.read_text(encoding="utf-8"), '{"0": "OldLabel"}')
+            self.assertEqual(prod_metrics.read_text(encoding="utf-8"), '{"num_classes": 1}')

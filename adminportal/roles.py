@@ -1,11 +1,15 @@
 from functools import wraps
+import logging
 from typing import Iterable
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.models import Group
 from django.core.cache import cache
 from django.http import HttpRequest, HttpResponseForbidden, JsonResponse
 from django.shortcuts import redirect, render
+
+logger = logging.getLogger(__name__)
 
 ROLE_SUPER_ADMIN = "Super Admin"
 ROLE_VERIFICATION_ADMIN = "Verification Admin"
@@ -167,25 +171,65 @@ def approved_farmer_required(view_func):
 
 
 def _client_ip(request: HttpRequest) -> str:
-    xff = request.META.get("HTTP_X_FORWARDED_FOR")
+    """Resolve client IP without trusting X-Forwarded-For unless configured for a trusted proxy."""
+    remote_addr = (request.META.get("REMOTE_ADDR") or "").strip() or "unknown"
+    if not getattr(settings, "USE_X_FORWARDED_FOR", False):
+        return remote_addr
+    trusted_proxies = getattr(settings, "TRUSTED_PROXY_IPS", [])
+    if trusted_proxies and remote_addr not in trusted_proxies:
+        return remote_addr
+    xff = request.META.get("HTTP_X_FORWARDED_FOR", "")
     if xff:
-        return xff.split(",")[0].strip()
-    return request.META.get("REMOTE_ADDR", "unknown")
+        candidate = xff.split(",")[0].strip()
+        if candidate:
+            return candidate
+    return remote_addr
+
+
+def _rate_limit_key(scope: str, request: HttpRequest, identifier: str = "") -> str:
+    return f"rl:{scope}:{_client_ip(request)}:{identifier.strip().lower()[:64]}"
+
+
+def _increment_counter(key: str, window: int) -> int:
+    """Atomically increment a cache counter where supported by the cache backend."""
+    cache.add(key, 0, timeout=window)
+    try:
+        return int(cache.incr(key))
+    except Exception:
+        count = int(cache.get(key) or 0) + 1
+        cache.set(key, count, timeout=window)
+        return count
 
 
 def is_rate_limited(request: HttpRequest, scope: str, identifier: str = "", limit: int = 8, window: int = 300) -> bool:
-    """Check whether login attempts for scope+IP+identifier exceeded limit."""
-    key = f"rl:{scope}:{_client_ip(request)}:{identifier.lower()}"
-    return (cache.get(key) or 0) >= limit
+    """Check whether attempts for scope+IP+identifier exceeded limit."""
+    key = _rate_limit_key(scope, request, identifier)
+    return int(cache.get(key) or 0) >= limit
 
 
 def record_failed_attempt(request: HttpRequest, scope: str, identifier: str = "", window: int = 300) -> int:
-    key = f"rl:{scope}:{_client_ip(request)}:{identifier.lower()}"
-    count = (cache.get(key) or 0) + 1
-    cache.set(key, count, timeout=window)
+    key = _rate_limit_key(scope, request, identifier)
+    count = _increment_counter(key, window)
+    if count >= 8:
+        logger.warning("Rate limit threshold reached for scope=%s ip=%s", scope, _client_ip(request))
     return count
 
 
 def clear_failed_attempts(request: HttpRequest, scope: str, identifier: str = "") -> None:
-    key = f"rl:{scope}:{_client_ip(request)}:{identifier.lower()}"
-    cache.delete(key)
+    cache.delete(_rate_limit_key(scope, request, identifier))
+
+
+def consume_rate_limit(
+    request: HttpRequest,
+    scope: str,
+    identifier: str = "",
+    limit: int = 20,
+    window: int = 300,
+) -> bool:
+    """Increment request count and return True when the caller is over the allowed limit."""
+    key = _rate_limit_key(scope, request, identifier)
+    count = _increment_counter(key, window)
+    if count > limit:
+        logger.warning("Rate limit exceeded for scope=%s ip=%s", scope, _client_ip(request))
+        return True
+    return False

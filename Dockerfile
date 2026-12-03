@@ -18,7 +18,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-RUN python manage.py collectstatic --noinput || true
-RUN python manage.py migrate || true
+RUN DEBUG=True python manage.py collectstatic --noinput
 
-CMD gunicorn farmersproject.wsgi:application --bind 0.0.0.0:7860 --workers 1 --timeout 180
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD python -c "import os, urllib.request; port = os.environ.get('PORT', '7860'); urllib.request.urlopen(f'http://127.0.0.1:{port}/', timeout=3)"
+
+CMD ["sh", "-c", "python manage.py migrate --noinput && exec gunicorn farmersproject.wsgi:application --bind 0.0.0.0:${PORT:-7860} --workers 1 --timeout 180"]
