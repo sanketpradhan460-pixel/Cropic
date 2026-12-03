@@ -158,8 +158,39 @@ def validate_model_file(model_path: Path) -> tuple[bool, str]:
     return True, "OK"
 
 
+def _get_model_loaders() -> list[Any]:
+    """Return available Keras load_model callables in compatibility order (Keras 2 legacy first)."""
+    loaders: list[Any] = []
+    for mod_name in ("tf_keras.models", "tensorflow.keras.models", "keras.models"):
+        try:
+            mod = importlib.import_module(mod_name)
+            fn = getattr(mod, "load_model", None)
+            if callable(fn):
+                loaders.append(fn)
+        except ImportError:
+            continue
+    return loaders
+
+
+def _preprocess_inception_batch(batch: np.ndarray) -> np.ndarray:
+    """Scale RGB [0, 255] float32 batch to InceptionV3 [-1, 1] range."""
+    for mod_name in (
+        "tensorflow.keras.applications.inception_v3",
+        "tf_keras.applications.inception_v3",
+        "keras.applications.inception_v3",
+    ):
+        try:
+            mod = importlib.import_module(mod_name)
+            fn = getattr(mod, "preprocess_input", None)
+            if callable(fn):
+                return fn(batch)
+        except ImportError:
+            continue
+    return (batch / 127.5) - 1.0
+
+
 def _load_inception_model() -> tuple[Any, dict[int, str], str | None]:
-    """Lazily import TensorFlow and load model_inception.h5 + labels once."""
+    """Lazily import TensorFlow/Keras and load model_inception.h5 + labels once."""
     global _CACHED_MODEL, _CACHED_LABELS, _MODEL_ERROR
     if _CACHED_MODEL is not None and _CACHED_LABELS is not None:
         return _CACHED_MODEL, _CACHED_LABELS, None
@@ -178,36 +209,35 @@ def _load_inception_model() -> tuple[Any, dict[int, str], str | None]:
             _MODEL_ERROR = f"Prediction service unavailable: {reason}"
             return None, {}, _MODEL_ERROR
 
-        try:
-            import tf_keras  # Legacy Keras 2 loader for .h5 compatibility on TF 2.16+ / Python 3.12
-
-            load_model = tf_keras.models.load_model
-        except ImportError:
-            try:
-                from tensorflow.keras.models import load_model
-            except ImportError:
-                _MODEL_ERROR = (
-                    "Prediction service unavailable: TensorFlow runtime is not installed in this Python environment."
-                )
-                return None, {}, _MODEL_ERROR
-
-        try:
-            loaded = load_model(str(model_path), compile=False)
-            labels = load_class_labels()
-            num_outputs = int(loaded.output_shape[-1])
-            if len(labels) != num_outputs:
-                logger.warning(
-                    "Model output classes (%s) differ from label entries (%s); adjusting.",
-                    num_outputs,
-                    len(labels),
-                )
-            _CACHED_MODEL = loaded
-            _CACHED_LABELS = labels
-            return _CACHED_MODEL, _CACHED_LABELS, None
-        except Exception as exc:
-            logger.exception("Failed to load Inception model")
-            _MODEL_ERROR = f"Prediction service unavailable: failed to load model weights ({exc})."
+        loaders = _get_model_loaders()
+        if not loaders:
+            _MODEL_ERROR = (
+                "Prediction service unavailable: TensorFlow runtime is not installed in this Python environment."
+            )
             return None, {}, _MODEL_ERROR
+
+        last_exc: Exception | None = None
+        for load_model_fn in loaders:
+            try:
+                loaded = load_model_fn(str(model_path), compile=False)
+                labels = load_class_labels()
+                num_outputs = int(loaded.output_shape[-1])
+                if len(labels) != num_outputs:
+                    logger.warning(
+                        "Model output classes (%s) differ from label entries (%s); adjusting.",
+                        num_outputs,
+                        len(labels),
+                    )
+                _CACHED_MODEL = loaded
+                _CACHED_LABELS = labels
+                return _CACHED_MODEL, _CACHED_LABELS, None
+            except Exception as exc:
+                last_exc = exc
+                continue
+
+        logger.exception("Failed to load Inception model", exc_info=last_exc)
+        _MODEL_ERROR = f"Prediction service unavailable: failed to load model weights ({last_exc})."
+        return None, {}, _MODEL_ERROR
 
 
 def _is_tensorflow_available() -> bool:
@@ -267,12 +297,7 @@ def warmup_model() -> dict[str, Any]:
     model, _, _ = _load_inception_model()
     if model is not None:
         try:
-            try:
-                from tensorflow.keras.applications.inception_v3 import preprocess_input
-            except ImportError:
-                from tf_keras.applications.inception_v3 import preprocess_input
-
-            dummy = preprocess_input(np.zeros((1, 224, 224, 3), dtype=np.float32))
+            dummy = _preprocess_inception_batch(np.zeros((1, 224, 224, 3), dtype=np.float32))
             _run_model_forward(model, dummy)
         except Exception as exc:
             logger.warning("Model warmup pass failed: %s", exc)
@@ -556,17 +581,12 @@ def predict_crop_disease(
         )
 
     try:
-        try:
-            from tensorflow.keras.applications.inception_v3 import preprocess_input
-        except ImportError:
-            from tf_keras.applications.inception_v3 import preprocess_input
-
         with Image.open(image_path) as im:
             rgb = ImageOps.exif_transpose(im).convert("RGB").resize((224, 224))
             arr = np.asarray(rgb, dtype=np.float32)
 
         batch = np.expand_dims(arr, axis=0)
-        preprocessed = preprocess_input(batch)
+        preprocessed = _preprocess_inception_batch(batch)
         probs = _run_model_forward(model, preprocessed)
 
         metrics = load_model_metrics()
