@@ -418,17 +418,17 @@
         });
         var data = await res.json();
         if(!res.ok || !data.available){
-          var warnHtml = (data.quality_warnings || []).map(function(w){ return '<div class="alert">' + w + '</div>'; }).join("");
-          diagOut.innerHTML = warnHtml + '<div class="alert err-box"><strong>Service Notice:</strong> ' + (data.error || "Prediction service unavailable.") + '</div>';
+          var warnHtml = (data.quality_warnings || []).map(function(w){ return '<div class="alert">' + escHtml(w) + '</div>'; }).join("");
+          diagOut.innerHTML = warnHtml + '<div class="alert err-box"><strong>Service Notice:</strong> ' + escHtml(data.error || "Prediction service unavailable.") + '</div>';
           return;
         }
         var html = "";
-        (data.quality_warnings || []).forEach(function(w){ html += '<div class="alert">' + w + '</div>'; });
-        html += '<div class="row"><b style="font-size:21px">' + data.predicted_disease + '</b><span class="pill g">' + data.confidence_pct + '%</span></div>';
-        html += '<div class="bar" style="margin:8px 0"><i style="width:' + data.confidence_pct + '%"></i></div>';
-        if(data.symptoms){ html += '<p><b>Symptoms:</b> ' + data.symptoms + '</p>'; }
-        if(data.treatment){ html += '<p><b>Guidance:</b> ' + data.treatment + '</p>'; }
-        if(data.prevention){ html += '<p><b>Prevention:</b> ' + data.prevention + '</p>'; }
+        (data.quality_warnings || []).forEach(function(w){ html += '<div class="alert">' + escHtml(w) + '</div>'; });
+        html += '<div class="row"><b style="font-size:21px">' + escHtml(data.predicted_disease) + '</b><span class="pill g">' + escHtml(data.confidence_pct) + '%</span></div>';
+        html += '<div class="bar" style="margin:8px 0"><i style="width:' + Number(data.confidence_pct || 0) + '%"></i></div>';
+        if(data.symptoms){ html += '<p><b>Symptoms:</b> ' + escHtml(data.symptoms) + '</p>'; }
+        if(data.treatment){ html += '<p><b>Guidance:</b> ' + escHtml(data.treatment) + '</p>'; }
+        if(data.prevention){ html += '<p><b>Prevention:</b> ' + escHtml(data.prevention) + '</p>'; }
         html += '<div class="row"><button type="button" class="btn sm" id="diagSpeak">Listen</button><a class="btn o sm" href="/my-predictions/">View history</a><a class="btn o sm" href="tel:18001801551">Kisan Call Centre</a></div>';
         diagOut.innerHTML = html;
         var ds = document.getElementById("diagSpeak");

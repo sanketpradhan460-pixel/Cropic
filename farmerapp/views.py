@@ -644,10 +644,25 @@ def chatbot(request):
     """Dedicated AI Mentor page."""
     farmer = _get_approved_profile(request)
     if request.method == "POST":
+        rate_ident = farmer.farmer_code if farmer else "guest"
+        mentor_limit = 40 if farmer else 15
+        if consume_rate_limit(request, "ai_mentor", identifier=rate_ident, limit=mentor_limit, window=300):
+            messages.error(request, "Too many AI Mentor requests. Please wait a few minutes and try again.")
+            return redirect("chatbot")
+
         user_message = (request.POST.get("message") or "").strip()
-        language = (request.POST.get("language") or (farmer.preferred_language if farmer else "en")).strip()
-        if user_message:
-            result = ask_crop_mentor(user_message, language=language)
+        raw_lang = (request.POST.get("language") or (farmer.preferred_language if farmer else "en")).strip().lower()
+        language = raw_lang if raw_lang in LANG_NAMES else "en"
+
+        if not user_message:
+            messages.error(request, "Please enter a question before submitting.")
+            return redirect("chatbot")
+        if len(user_message) > MAX_MENTOR_MESSAGE_LENGTH:
+            messages.error(request, f"Message cannot exceed {MAX_MENTOR_MESSAGE_LENGTH} characters.")
+            return redirect("chatbot")
+
+        result = ask_crop_mentor(user_message, language=language)
+        if farmer:
             Conversation.objects.create(
                 farmer_profile=farmer,
                 language=language,
@@ -655,7 +670,9 @@ def chatbot(request):
                 user_message=user_message,
                 bot_response=result["reply"],
             )
-            return redirect("chatbot")
+        else:
+            messages.info(request, result["reply"])
+        return redirect("chatbot")
 
     if farmer:
         conversations = Conversation.objects.filter(farmer_profile=farmer).order_by("created_at")[:50]

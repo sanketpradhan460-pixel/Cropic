@@ -526,6 +526,14 @@ def predictions_view(request):
     )
 
 
+def _csv_cell(value):
+    """Neutralize spreadsheet formula triggers in exported CSV cells."""
+    text = "" if value is None else str(value)
+    if text and text[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + text
+    return text
+
+
 @admin_role_required(ROLE_SUPER_ADMIN, ROLE_ANALYST)
 def export_predictions_csv(request):
     qs, *_ = _filtered_predictions(request)
@@ -544,13 +552,13 @@ def export_predictions_csv(request):
         farmer_code = p.farmer_profile.farmer_code if p.farmer_profile else "legacy"
         writer.writerow([
             p.pk,
-            farmer_name,
-            farmer_code,
-            p.crop_label or p.plant_type,
-            p.predicted_disease or p.plant_type,
+            _csv_cell(farmer_name),
+            _csv_cell(farmer_code),
+            _csv_cell(p.crop_label or p.plant_type),
+            _csv_cell(p.predicted_disease or p.plant_type),
             f"{round(p.confidence * 100, 1)}%" if p.confidence is not None else "N/A",
             p.inference_status,
-            p.model_version or "N/A",
+            _csv_cell(p.model_version or "N/A"),
             p.timestamp.isoformat(),
         ])
     return response
@@ -864,17 +872,17 @@ def export_registrations_csv(request):
     writer.writerow(["Farmer Code", "Full Name", "Email", "Phone", "District", "Primary Crop", "Status", "Submitted At", "Reviewed By", "Reviewed At", "Rejection Reason"])
     for f in qs[:5000]:
         writer.writerow([
-            f.farmer_code,
-            f.full_name,
-            f.user.email,
-            f.phone,
-            f.district,
-            f.primary_crop,
+            _csv_cell(f.farmer_code),
+            _csv_cell(f.full_name),
+            _csv_cell(f.user.email),
+            _csv_cell(f.phone),
+            _csv_cell(f.district),
+            _csv_cell(f.primary_crop),
             f.verification_status,
             f.submitted_at.isoformat(),
-            f.reviewed_by.username if f.reviewed_by else "",
+            _csv_cell(f.reviewed_by.username if f.reviewed_by else ""),
             f.reviewed_at.isoformat() if f.reviewed_at else "",
-            f.rejection_reason,
+            _csv_cell(f.rejection_reason),
         ])
     return response
 
