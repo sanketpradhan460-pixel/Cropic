@@ -8,5 +8,7 @@ pillow>=10.2.0
 requests>=2.31.0
 h5py>=3.10.0
 psycopg2-binary>=2.9.9
+redis>=5.0.0
+vercel>=0.3.0
 sqlparse>=0.4.4
 asgiref>=3.7.2

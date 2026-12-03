@@ -1,15 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "rewrites": [
-    {
-      "source": "/(.*)",
-      "destination": "/api/index"
-    }
-  ],
+  "fluid": true,
   "functions": {
-    "api/index.py": {
-      "maxDuration": 60,
-      "excludeFiles": "{.git/**,media/**,screenshots/**,*.ppt,*.pdf,db.sqlite3}"
+    "farmersproject/wsgi.py": {
+      "maxDuration": 300,
+      "excludeFiles": "{.git/**,media/**,screenshots/**,dataset/**,*.ppt,*.pdf,db.sqlite3,CROPSATHI_HACKATHON_NOTES.txt}"
     }
   }
 }

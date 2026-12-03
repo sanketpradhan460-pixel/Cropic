@@ -1,0 +1,74 @@
+name: CropSathi AI CI
+
+on:
+  push:
+    branches: ["main", "arindam"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  django-checks-and-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install application dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-local.txt
+
+      - name: Run Django system checks (dev & deploy)
+        run: |
+          DEBUG=True python manage.py check
+          DEBUG=False SECRET_KEY=ci-only-strong-random-secret-key-at-least-32-chars python manage.py check --deploy
+
+      - name: Check for pending model migrations
+        run: DEBUG=True python manage.py makemigrations --check --dry-run
+
+      - name: Run Django automated test suite
+        run: DEBUG=True python manage.py test -v 2
+
+  ml-artifact-consistency:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
+    steps:
+      - name: Checkout repository with Git LFS
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install ML dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Verify LFS model binary, labels, and metrics match
+        run: |
+          python - <<'PY'
+          import json
+          import tensorflow as tf
+          from farmerapp.ml_service import validate_model_artifacts
+
+          model = tf.keras.models.load_model("model_inception.h5", compile=False)
+          with open("model_labels.json", encoding="utf-8") as f:
+              labels = {int(k): v for k, v in json.load(f).items()}
+          with open("model_metrics.json", encoding="utf-8") as f:
+              metrics = json.load(f)
+
+          output_count = int(model.output_shape[-1])
+          validate_model_artifacts(output_count, labels, metrics)
+          print(f"Verified consistent release: {output_count} outputs/labels/metrics classes.")
+          PY

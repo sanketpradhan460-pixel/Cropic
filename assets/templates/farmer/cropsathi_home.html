@@ -14,28 +14,28 @@
       </div>
       <div class="info">
         <b style="font-size:20px">{{ approved_profile.full_name }}</b>
-        <div>📍 {{ approved_profile.district }}{% if approved_profile.village %}, {{ approved_profile.village }}{% endif %} · {{ approved_profile.primary_crop|title }}</div>
+        <div>District: {{ approved_profile.district }}{% if approved_profile.village %}, {{ approved_profile.village }}{% endif %} · {{ approved_profile.primary_crop|title }}</div>
         <div>
-          📞 <span id="mbMask">{{ approved_profile.masked_phone }}</span>
+          Phone: <span id="mbMask">{{ approved_profile.masked_phone }}</span>
           <a href="#" id="mbToggle" style="color:var(--t);font-size:13px;margin-left:4px" data-full="{{ approved_profile.phone }}" data-mask="{{ approved_profile.masked_phone }}">show</a>
         </div>
         <div>
-          🪪 {{ approved_profile.id_type }} XXXX XXXX {{ approved_profile.id_last4|default:"----" }}
+          ID: {{ approved_profile.id_type }} XXXX XXXX {{ approved_profile.id_last4|default:"----" }}
           <span class="pill g" data-i="vY">Verified</span>
         </div>
-        <div>🆔 <span data-i="fid">Farmer ID</span>: <b>{{ approved_profile.farmer_code }}</b></div>
+        <div><span data-i="fid">Farmer ID</span>: <b>{{ approved_profile.farmer_code }}</b></div>
       </div>
       <div class="row" style="flex-direction:column;align-items:stretch">
-        <a class="btn" href="{% url 'detect_disease' %}" data-i="dDet">🔬 Detect Disease</a>
-        <a class="btn o" href="{% url 'my_predictions' %}" data-i="dPreds">📋 My Predictions</a>
+        <a class="btn" href="{% url 'detect_disease' %}" data-i="dDet">Detect Disease</a>
+        <a class="btn o" href="{% url 'my_predictions' %}" data-i="dPreds">My Predictions</a>
         <a class="btn o" href="{% url 'profile' %}" data-i="dEd">Edit</a>
         <form method="post" action="{% url 'log_out' %}" style="margin:0">
           {% csrf_token %}
-          <button type="submit" class="btn r" style="width:100%" data-i="dOut">🚪 Logout</button>
+          <button type="submit" class="btn r" style="width:100%" data-i="dOut">Logout</button>
         </form>
       </div>
     {% else %}
-      <div class="av">👤</div>
+      <div class="av">CS</div>
       <div class="info">
         <b style="font-size:18px" data-i="dSet">Set up your farmer profile</b>
         <div class="sub" style="margin:2px 0 0" data-i="dSub">Register for an approved Farmer ID to save leaf diagnoses, join village chat, and post market listings.</div>
@@ -43,7 +43,7 @@
       <div class="row">
         <a class="btn" href="{% url 'register' %}" data-i="dCr">Register</a>
         <a class="btn o" href="{% url 'login' %}" data-i="dSign">Sign in</a>
-        <a class="btn o" href="{% url 'adminportal:login' %}" data-i="btnAdminLogin">🛡️ Admin Login</a>
+        <a class="btn o" href="{% url 'adminportal:login' %}" data-i="btnAdminLogin">Admin Login</a>
       </div>
     {% endif %}
   </div>
@@ -68,11 +68,11 @@
       <div class="row">
         <select id="cropSelect">
           {% for c in crops %}
-            <option value="{{ c.name }}" {% if approved_profile and approved_profile.primary_crop|lower == c.name|lower %}selected{% endif %}>{{ c.name }}</option>
+            <option value="{{ c.name }}" data-ml="{{ c.is_ml_supported|yesno:'1,0' }}" {% if approved_profile and approved_profile.primary_crop|lower == c.name|lower %}selected{% endif %}>{{ c.name }}{% if not c.is_ml_supported %} (KB only){% endif %}</option>
           {% empty %}
-            <option value="Rice">Rice</option>
-            <option value="Potato">Potato</option>
-            <option value="Tomato">Tomato</option>
+            <option value="Potato" data-ml="1">Potato</option>
+            <option value="Tomato" data-ml="1">Tomato</option>
+            <option value="Rice" data-ml="0">Rice (KB only)</option>
           {% endfor %}
         </select>
         {% if inference_status.inference_ready %}
@@ -80,6 +80,9 @@
         {% else %}
           <span class="pill y" id="engPill" data-i="engUnavail">Prediction service unavailable</span>
         {% endif %}
+      </div>
+      <div class="alert" id="cropMlNote" style="display:none;margin-top:8px">
+        Selected crop is in the disease knowledge base, not in the 29-class CNN weights yet. Analysis will warn instead of guessing a crop-specific disease.
       </div>
       <p></p>
       <label class="drop" for="leafFile">
@@ -116,17 +119,17 @@
   <div class="wa one">
     <div class="pane r">
       <div class="ph">
-        <div class="av s">🤖</div>
+        <div class="av s">AI</div>
         <div>CropSathi AI<small data-i="aiOn">Crop mentor · always available</small></div>
         <label style="margin:0 0 0 auto;color:#fff;font-size:12px;display:flex;align-items:center;gap:5px;cursor:pointer">
-          <input type="checkbox" id="aiAutoVoice"> <span data-i="aiAutoVoice">🔊 Auto voice</span>
+          <input type="checkbox" id="aiAutoVoice"> <span data-i="aiAutoVoice">Auto voice</span>
         </label>
       </div>
       <div class="ms" id="aiMessages">
         <div class="b">
-          <span class="n" style="color:#d946ef">🤖 CropSathi AI</span>
+          <span class="n" style="color:#d946ef">CropSathi AI</span>
           <span class="txt" style="white-space:pre-wrap" data-i="mHi">Namaste! I am your crop mentor. Tell me what you see on the plant.</span>
-          <span class="tm"><a href="#" class="ai-speak">🔊</a></span>
+          <span class="tm"><a href="#" class="ai-speak">Listen</a></span>
         </div>
         {% for msg in ai_history %}
           <div class="b me">
@@ -134,9 +137,9 @@
             <span class="tm">{{ msg.created_at }} ✓✓</span>
           </div>
           <div class="b">
-            <span class="n" style="color:#d946ef">🤖 CropSathi AI ({{ msg.source }})</span>
+            <span class="n" style="color:#d946ef">CropSathi AI ({{ msg.source }})</span>
             <span class="txt" style="white-space:pre-wrap">{{ msg.bot_response }}</span>
-            <span class="tm"><a href="#" class="ai-speak">🔊</a> {{ msg.created_at }}</span>
+            <span class="tm"><a href="#" class="ai-speak">Listen</a> {{ msg.created_at }}</span>
           </div>
         {% endfor %}
       </div>
@@ -148,7 +151,7 @@
         <button type="button" data-q="Which scheme can help me?" data-i="c2">Which scheme can help me?</button>
       </div>
       <div class="ib">
-        <button type="button" class="sd" id="aiMic" title="Voice input" aria-label="Voice input" style="background:var(--sf);color:var(--tx);border:1px solid var(--bd)">🎤</button>
+        <button type="button" class="sd" id="aiMic" title="Voice input" aria-label="Voice input" style="background:var(--sf);color:var(--tx);border:1px solid var(--bd);width:auto;padding:0 10px;border-radius:18px;font-size:12px;font-weight:600">Mic</button>
         <input type="text" id="aiInput" placeholder="Type your question" data-ph="ask">
         <button type="button" class="sd" id="aiSend" aria-label="Send">➤</button>
       </div>
@@ -162,7 +165,7 @@
   <div class="wa" id="waBox">
     <div class="pane l">
       <div class="ph">
-        <div class="av s">{% if approved_profile %}{{ approved_profile.full_name|slice:":1"|upper }}{% else %}👤{% endif %}</div>
+        <div class="av s">{% if approved_profile %}{{ approved_profile.full_name|slice:":1"|upper }}{% else %}CS{% endif %}</div>
         <div>
           {% if approved_profile %}
             {{ approved_profile.full_name }}<small>{{ approved_profile.farmer_code }} · {{ approved_profile.district }}</small>
@@ -198,13 +201,21 @@
       {% else %}
         <div class="ph">
           <button type="button" class="back" id="commBack">←</button>
-          <div class="av s">👥</div>
+          <div class="av s">VG</div>
           <div><span id="commRoomTitle" data-i="cVGroup">Village Group</span><small id="commRoomSub">{{ approved_profile.district }}</small></div>
+          <span id="commLiveClock" style="margin-left:auto;font-size:12px;opacity:.9;white-space:nowrap">● Live</span>
         </div>
         <div class="ms" id="commMsgs"></div>
+        <div class="attach-bar" id="commAttachBar">
+          <span id="commAttachName"></span>
+          <button type="button" class="btn o sm" id="commAttachClear">✕</button>
+        </div>
+        <div class="err" id="commSendErr" style="padding:0 10px;display:none"></div>
         <div class="ib">
+          <label for="commFile" class="attach-btn" title="Attach photo or document" style="width:auto;padding:0 12px;border-radius:18px;font-size:13px;font-weight:600">File</label>
+          <input type="file" id="commFile" accept=".jpg,.jpeg,.png,.webp,.pdf,.txt,.csv,.doc,.docx" hidden>
           <input type="text" id="commInput" placeholder="Type a message" data-ph="cMs">
-          <button type="button" class="sd" id="commSend">➤</button>
+          <button type="button" class="sd" id="commSend" aria-label="Send">➤</button>
         </div>
       {% endif %}
     </div>
@@ -232,7 +243,7 @@
 
 <section id="market">
   <h2 data-i="mkT">Prices &amp; Market</h2>
-  <p class="sub" data-i="mkS">Buy and sell crops, seed and bio fertiliser directly with farmers.</p>
+  <p class="sub" data-i="mkS">Peer-to-peer farmer listing board to share crop, seed, and input asking prices. Sign in with an approved Farmer ID to view seller IDs or post a listing.</p>
   <div class="tabs">
     <button type="button" class="btn" id="tabBrowse" data-i="t1">Browse deals</button>
     <button type="button" class="btn o" id="tabPost" data-i="t2">Post a listing</button>
@@ -241,11 +252,11 @@
   <div id="paneBrowse">
     <div class="chips" id="mktCats" style="background:none;padding:0 0 10px">
       <button type="button" data-cat="all" data-i="catAll" style="background:var(--g);color:#fff">All</button>
-      <button type="button" data-cat="crop" data-i="catCrop">🌾 Crop</button>
-      <button type="button" data-cat="seed" data-i="catSeed">🌱 Seed</button>
-      <button type="button" data-cat="bio" data-i="catBio">♻️ Bio fertiliser</button>
-      <button type="button" data-cat="chem" data-i="catChem">🧪 Chemical fertiliser</button>
-      <button type="button" data-cat="other" data-i="catOther">📦 Other</button>
+      <button type="button" data-cat="crop" data-i="catCrop">Crop</button>
+      <button type="button" data-cat="seed" data-i="catSeed">Seed</button>
+      <button type="button" data-cat="bio" data-i="catBio">Bio fertiliser</button>
+      <button type="button" data-cat="chem" data-i="catChem">Chemical fertiliser</button>
+      <button type="button" data-cat="other" data-i="catOther">Other</button>
     </div>
     <div class="card" id="mktAverages">
       <b data-i="mAvg">Average asking price</b>
@@ -256,7 +267,7 @@
     <div class="grid cc" id="mktGrid" style="margin-top:12px"></div>
     <p class="sub" style="margin-top:12px" data-i="mEco">Prefer bio fertiliser, compost and neem products. They protect soil and water.</p>
     <div class="row">
-      <b data-i="mOff">Official mandi rates:</b>
+      <b data-i="mOff">Official mandi portals (external links):</b>
       <a class="btn o" href="https://agmarknet.gov.in" target="_blank" rel="noopener noreferrer">Agmarknet ↗</a>
       <a class="btn o" href="https://enam.gov.in" target="_blank" rel="noopener noreferrer">e-NAM ↗</a>
     </div>
@@ -267,11 +278,11 @@
       {% if approved_profile %}
         <div class="row">
           <select id="postCat">
-            <option value="crop" data-i="catCrop">🌾 Crop</option>
-            <option value="seed" data-i="catSeed">🌱 Seed</option>
-            <option value="bio" data-i="catBio">♻️ Bio fertiliser</option>
-            <option value="chem" data-i="catChem">🧪 Chemical fertiliser</option>
-            <option value="other" data-i="catOther">📦 Other</option>
+            <option value="crop" data-i="catCrop">Crop</option>
+            <option value="seed" data-i="catSeed">Seed</option>
+            <option value="bio" data-i="catBio">Bio fertiliser</option>
+            <option value="chem" data-i="catChem">Chemical fertiliser</option>
+            <option value="other" data-i="catOther">Other</option>
           </select>
           <input type="text" id="postItem" maxlength="60" placeholder="Item (for example Potato)" data-ph="postItemPh" style="flex:1;min-width:150px">
         </div>
@@ -347,6 +358,18 @@
   }
 
   // Leaf upload & server diagnose
+  var cropSelect = document.getElementById("cropSelect");
+  var cropMlNote = document.getElementById("cropMlNote");
+  function syncCropMlNote(){
+    if(!cropSelect || !cropMlNote) return;
+    var opt = cropSelect.options[cropSelect.selectedIndex];
+    cropMlNote.style.display = (opt && opt.dataset.ml === "0") ? "block" : "none";
+  }
+  if(cropSelect){
+    cropSelect.addEventListener("change", syncCropMlNote);
+    syncCropMlNote();
+  }
+
   var leafFile = document.getElementById("leafFile");
   var leafPreview = document.getElementById("leafPreview");
   var dropHint = document.getElementById("dropHint");
@@ -366,6 +389,32 @@
     };
   }
 
+  function optimizeImageForUpload(file){
+    if(!file || !file.type || file.type.indexOf("image/") !== 0 || file.size <= 3800000){
+      return Promise.resolve(file);
+    }
+    return new Promise(function(resolve){
+      var img = new Image();
+      var url = URL.createObjectURL(file);
+      img.onload = function(){
+        URL.revokeObjectURL(url);
+        var maxDim = 1600;
+        var scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        var w = Math.max(1, Math.round(img.width * scale));
+        var h = Math.max(1, Math.round(img.height * scale));
+        var canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+        canvas.toBlob(function(blobObj){
+          resolve(blobObj ? new File([blobObj], (file.name || "leaf.jpg").replace(/\.[^.]+$/, ".jpg"), {type: "image/jpeg"}) : file);
+        }, "image/jpeg", 0.86);
+      };
+      img.onerror = function(){ URL.revokeObjectURL(url); resolve(file); };
+      img.src = url;
+    });
+  }
+
   var btnAnalyze = document.getElementById("btnAnalyze");
   if(btnAnalyze){
     btnAnalyze.onclick = async function(){
@@ -380,8 +429,9 @@
       }
       btnAnalyze.disabled = true;
       diagOut.innerHTML = '<span style="color:var(--mu)">Analyzing leaf image on server...</span>';
+      var uploadFile = await optimizeImageForUpload(f);
       var fd = new FormData();
-      fd.append("image", f);
+      fd.append("image", uploadFile);
       fd.append("crop", document.getElementById("cropSelect").value);
       try {
         var res = await fetch("/api/diagnose/", {
@@ -399,10 +449,10 @@
         (data.quality_warnings || []).forEach(function(w){ html += '<div class="alert">' + escHtml(w) + '</div>'; });
         html += '<div class="row"><b style="font-size:21px">' + escHtml(data.predicted_disease) + '</b><span class="pill g">' + escHtml(data.confidence_pct) + '%</span></div>';
         html += '<div class="bar" style="margin:8px 0"><i style="width:' + Number(data.confidence_pct || 0) + '%"></i></div>';
-        if(data.symptoms){ html += '<p><b>🔍 Symptoms:</b> ' + escHtml(data.symptoms) + '</p>'; }
-        if(data.treatment){ html += '<p><b>💊 Guidance:</b> ' + escHtml(data.treatment) + '</p>'; }
-        if(data.prevention){ html += '<p><b>🛡️ Prevention:</b> ' + escHtml(data.prevention) + '</p>'; }
-        html += '<div class="row"><button type="button" class="btn sm" id="diagSpeak">' + escHtml(t("btnListen", "🔊 Listen")) + '</button><a class="btn o sm" href="/my-predictions/">' + escHtml(t("dPreds", "View history")) + '</a><a class="btn o sm" href="tel:18001801551">📞 Kisan Call Centre</a></div>';
+        if(data.symptoms){ html += '<p><b>Symptoms:</b> ' + escHtml(data.symptoms) + '</p>'; }
+        if(data.treatment){ html += '<p><b>Guidance:</b> ' + escHtml(data.treatment) + '</p>'; }
+        if(data.prevention){ html += '<p><b>Prevention:</b> ' + escHtml(data.prevention) + '</p>'; }
+        html += '<div class="row"><button type="button" class="btn sm" id="diagSpeak">' + escHtml(t("btnListen", "Listen")) + '</button><a class="btn o sm" href="/my-predictions/">' + escHtml(t("dPreds", "View history")) + '</a><a class="btn o sm" href="tel:18001801551">Kisan Call Centre</a></div>';
         diagOut.innerHTML = html;
         var ds = document.getElementById("diagSpeak");
         if(ds){ ds.onclick = function(){ speakText(data.predicted_disease + ". " + (data.treatment || "")); }; }
@@ -438,7 +488,7 @@
       div.innerHTML = '<span style="white-space:pre-wrap"></span><span class="tm">' + escHtml(now) + ' ✓✓</span>';
       div.querySelector("span").textContent = text;
     } else {
-      div.innerHTML = '<span class="n" style="color:#d946ef">🤖 CropSathi AI' + (meta ? ' · ' + escHtml(meta) : '') + '</span><span class="txt" style="white-space:pre-wrap"></span><span class="tm"><a href="#" class="ai-speak">🔊</a> ' + escHtml(now) + '</span>';
+      div.innerHTML = '<span class="n" style="color:#d946ef">CropSathi AI' + (meta ? ' · ' + escHtml(meta) : '') + '</span><span class="txt" style="white-space:pre-wrap"></span><span class="tm"><a href="#" class="ai-speak">Listen</a> ' + escHtml(now) + '</span>';
       div.querySelector(".txt").textContent = text;
       div.querySelector(".ai-speak").onclick = function(e){
         e.preventDefault();
@@ -510,7 +560,7 @@
         rec.lang = window.csGetBcp ? window.csGetBcp() : "en-IN";
         rec.interimResults = false;
         rec.maxAlternatives = 1;
-        aiMic.textContent = "⏹";
+        aiMic.textContent = "Stop";
         if(aiInput){ aiInput.placeholder = t("aiListening", "Listening..."); }
         rec.onresult = function(ev){
           var transcript = ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : "";
@@ -521,12 +571,12 @@
         };
         rec.onerror = function(){
           activeRec = null;
-          aiMic.textContent = "🎤";
+          aiMic.textContent = "Mic";
           if(aiInput){ aiInput.placeholder = t("ask", "Type your question"); }
         };
         rec.onend = function(){
           activeRec = null;
-          aiMic.textContent = "🎤";
+          aiMic.textContent = "Mic";
           if(aiInput){ aiInput.placeholder = t("ask", "Type your question"); }
         };
         rec.start();
@@ -539,15 +589,70 @@
     }
   }
 
-  // Community chat (approved farmers)
+  // Community chat (real-time WhatsApp-style with upper sender name, left/right alignment, live timestamps & file sharing)
+  function senderColor(code){
+    var h = 0, str = String(code || "CS");
+    for(var i = 0; i < str.length; i++){ h = ((h * 31) + str.charCodeAt(i)) | 0; }
+    return "hsl(" + (Math.abs(h) % 360) + ", 65%, 42%)";
+  }
+  function formatBytes(b){
+    if(!b) return "";
+    if(b < 1024) return b + " B";
+    if(b < 1024 * 1024) return Math.round(b / 1024) + " KB";
+    return (b / (1024 * 1024)).toFixed(1) + " MB";
+  }
+  function renderBubbleHtml(m){
+    var upperName = m.is_me
+      ? ""
+      : '<span class="n" style="color:' + senderColor(m.sender_code) + '">' + escHtml(m.sender_name) + ' · ' + escHtml(m.sender_code) + '</span>';
+    var attHtml = "";
+    if(m.attachment_url){
+      if(m.attachment_kind === "image"){
+        attHtml = '<a href="' + escHtml(m.attachment_url) + '" target="_blank" rel="noopener"><img class="att-img" src="' + escHtml(m.attachment_url) + '" alt="' + escHtml(m.attachment_name || "Attachment") + '"></a>';
+      } else {
+        var sz = m.attachment_size ? " (" + formatBytes(m.attachment_size) + ")" : "";
+        attHtml = '<a class="att-file" href="' + escHtml(m.attachment_url) + '" target="_blank" rel="noopener">File: ' + escHtml(m.attachment_name || "Download file") + escHtml(sz) + '</a>';
+      }
+    }
+    var txtHtml = m.message ? '<span style="white-space:pre-wrap">' + escHtml(m.message) + '</span>' : "";
+    var stampTitle = escHtml((m.created_date || "") + " " + (m.created_at || ""));
+    return '<div class="b' + (m.is_me ? ' me' : '') + '" data-msg-id="' + m.id + '">' +
+      upperName + attHtml + txtHtml +
+      '<span class="tm" title="' + stampTitle + '">' + escHtml(m.created_at) + (m.is_me ? ' ✓✓' : '') + '</span>' +
+      '</div>';
+  }
+
   var commRoomKey = farmerCode ? ("cs_comm_room_" + farmerCode) : "cs_comm_room";
   var currentRoom = localStorage.getItem(commRoomKey) || null;
-  var lastCommunityData = null;
+  var lastMsgId = 0;
 
-  function renderCommunity(data, scrollToBottom){
-    lastCommunityData = data;
+  function updateLiveClock(serverTime){
+    var clk = document.getElementById("commLiveClock");
+    if(!clk) return;
+    var tStr = serverTime || new Date().toLocaleTimeString([], {hour:"2-digit", minute:"2-digit", second:"2-digit"});
+    clk.textContent = "● Live · " + tStr;
+  }
+
+  async function loadCommunity(room, opts){
+    if(!isApproved) return;
+    opts = opts || {};
+    var targetRoom = room || currentRoom;
+    var url = "/api/community/" + (targetRoom ? ("?room=" + encodeURIComponent(targetRoom)) : "");
+    var errEl = document.getElementById("commErr");
+    var res = await fetch(url);
+    if(!res.ok){
+      if(res.status === 403 || res.status === 404){
+        localStorage.removeItem(commRoomKey);
+        currentRoom = null;
+        if(targetRoom) return loadCommunity(null, opts);
+      }
+      if(!opts.silent && errEl){ errEl.textContent = "Could not load chat messages."; }
+      return;
+    }
+    var data = await res.json();
     currentRoom = data.current_room;
     localStorage.setItem(commRoomKey, currentRoom);
+    updateLiveClock(data.server_time);
 
     var titleEl = document.getElementById("commRoomTitle");
     var subEl = document.getElementById("commRoomSub");
@@ -560,7 +665,7 @@
 
     var cl = document.getElementById("commList");
     var html = '<div class="sec">' + escHtml(t("cChats", "Chats")) + '</div>';
-    html += '<div class="ci' + (currentRoom === data.default_room ? ' on' : '') + '" data-room="' + escHtml(data.default_room) + '" data-title="' + escHtml(t("cVGroup", "Village Group")) + '"><div class="av s">👥</div><div><b>' + escHtml(t("cVGroup", "Village Group")) + '</b><span>' + escHtml(t("cYourDist", "Your district")) + '</span></div></div>';
+    html += '<div class="ci' + (currentRoom === data.default_room ? ' on' : '') + '" data-room="' + escHtml(data.default_room) + '" data-title="' + escHtml(t("cVGroup", "Village Group")) + '"><div class="av s">VG</div><div><b>' + escHtml(t("cVGroup", "Village Group")) + '</b><span>' + escHtml(t("cYourDist", "Your district")) + '</span></div></div>';
     (data.dm_rooms || []).forEach(function(r){
       html += '<div class="ci' + (currentRoom === r.room_id ? ' on' : '') + '" data-room="' + escHtml(r.room_id) + '" data-title="' + escHtml(r.name) + '"><div class="av s">' + escHtml((r.name || "?").charAt(0).toUpperCase()) + '</div><div><b>' + escHtml(r.name) + '</b><span>' + escHtml(r.sub) + '</span></div></div>';
     });
@@ -572,8 +677,8 @@
 
     cl.querySelectorAll(".ci").forEach(function(el){
       el.onclick = async function(){
-        var errEl = document.getElementById("commErr");
-        if(errEl) errEl.textContent = "";
+        var errBox = document.getElementById("commErr");
+        if(errBox) errBox.textContent = "";
         if(el.dataset.dm){
           try {
             var r2 = await fetch("/api/community/", {
@@ -587,14 +692,15 @@
               document.getElementById("commRoomSub").textContent = d2.peer.farmer_code;
               document.getElementById("waBox").classList.add("open");
               loadCommunity(d2.room_id);
-            } else if(errEl){
-              errEl.textContent = d2.error || "Could not open chat.";
+            } else if(errBox){
+              errBox.textContent = d2.error || "Could not open chat.";
             }
           } catch(e){
-            if(errEl) errEl.textContent = "Network error opening chat.";
+            if(errBox) errBox.textContent = "Network error opening chat.";
           }
         } else {
           document.getElementById("commRoomTitle").textContent = el.dataset.title || t("cVGroup", "Village Group");
+          document.getElementById("commRoomSub").textContent = el.dataset.room.startsWith("dm_") ? el.dataset.room.replace("dm_", "") : t("cYourDist", "District Group");
           document.getElementById("waBox").classList.add("open");
           loadCommunity(el.dataset.room);
         }
@@ -602,83 +708,107 @@
     });
 
     var msgsBox = document.getElementById("commMsgs");
-    var wasNearBottom = (msgsBox.scrollHeight - msgsBox.scrollTop - msgsBox.clientHeight) < 60;
-    if(!(data.messages || []).length){
-      msgsBox.innerHTML = '<div style="text-align:center;color:var(--mu);margin-top:20px">' + escHtml(t("cNoMsgs", "No messages yet. Say hello!")) + '</div>';
+    var msgs = data.messages || [];
+    if(!msgs.length){
+      lastMsgId = 0;
+      msgsBox.innerHTML = '<div id="commEmpty" style="text-align:center;color:var(--mu);margin-top:20px">' + escHtml(t("cNoMsgs", "No messages yet. Say hello!")) + '</div>';
     } else {
-      msgsBox.innerHTML = data.messages.map(function(m){
-        return '<div class="b' + (m.is_me ? ' me' : '') + '">' + (m.is_me ? '' : '<span class="n" style="color:var(--t)">' + escHtml(m.sender_name) + '</span>') + '<span style="white-space:pre-wrap">' + escHtml(m.message) + '</span><span class="tm">' + escHtml(m.created_at) + (m.is_me ? ' ✓✓' : '') + '</span></div>';
-      }).join("");
-      if(scrollToBottom || wasNearBottom){
-        msgsBox.scrollTop = msgsBox.scrollHeight;
-      }
+      lastMsgId = msgs[msgs.length - 1].id;
+      msgsBox.innerHTML = msgs.map(renderBubbleHtml).join("");
+      msgsBox.scrollTop = msgsBox.scrollHeight;
     }
   }
 
-  async function loadCommunity(room, opts){
-    if(!isApproved) return;
-    opts = opts || {};
-    var targetRoom = room || currentRoom;
-    var url = "/api/community/" + (targetRoom ? ("?room=" + encodeURIComponent(targetRoom)) : "");
-    var errEl = document.getElementById("commErr");
+  async function pollNewMessages(){
+    if(!isApproved || !currentRoom || document.hidden) return;
     try {
-      var res = await fetch(url);
-      if(!res.ok){
-        if(res.status === 403 || res.status === 404){
-          localStorage.removeItem(commRoomKey);
-          currentRoom = null;
-          if(targetRoom) return loadCommunity(null, opts);
-        }
-        if(!opts.silent && errEl){ errEl.textContent = "Could not load chat messages."; }
-        return;
-      }
+      var res = await fetch("/api/community/?room=" + encodeURIComponent(currentRoom) + "&after_id=" + lastMsgId);
+      if(!res.ok) return;
       var data = await res.json();
-      renderCommunity(data, !opts.silent);
-    } catch(e){
-      if(!opts.silent && errEl){ errEl.textContent = "Network error loading community chat."; }
-    }
+      updateLiveClock(data.server_time);
+      var incoming = data.messages || [];
+      if(!incoming.length) return;
+      var msgsBox = document.getElementById("commMsgs");
+      var emptyEl = document.getElementById("commEmpty");
+      if(emptyEl) emptyEl.remove();
+      incoming.forEach(function(m){
+        if(!msgsBox.querySelector('[data-msg-id="' + m.id + '"]')){
+          msgsBox.insertAdjacentHTML("beforeend", renderBubbleHtml(m));
+        }
+        if(m.id > lastMsgId) lastMsgId = m.id;
+      });
+      msgsBox.scrollTop = msgsBox.scrollHeight;
+    } catch(e){}
   }
 
   if(isApproved){
     loadCommunity(currentRoom);
-    setInterval(function(){
-      if(!document.hidden){ loadCommunity(currentRoom, {silent: true}); }
-    }, 4000);
-    document.addEventListener("cs:languagechange", function(){
-      if(lastCommunityData){ renderCommunity(lastCommunityData, false); }
-    });
+    setInterval(pollNewMessages, 2500);
+    setInterval(function(){ if(!document.hidden) updateLiveClock(); }, 1000);
 
     var commSend = document.getElementById("commSend");
     var commInput = document.getElementById("commInput");
+    var commFile = document.getElementById("commFile");
+    var commAttachBar = document.getElementById("commAttachBar");
+    var commAttachName = document.getElementById("commAttachName");
+    var commAttachClear = document.getElementById("commAttachClear");
+    var commSendErr = document.getElementById("commSendErr");
     var commBack = document.getElementById("commBack");
+
     if(commBack){ commBack.onclick = function(){ document.getElementById("waBox").classList.remove("open"); }; }
+    function clearAttachedFile(){
+      if(commFile) commFile.value = "";
+      if(commAttachBar) commAttachBar.classList.remove("on");
+      if(commAttachName) commAttachName.textContent = "";
+    }
+    if(commFile){
+      commFile.onchange = function(){
+        var f = commFile.files[0];
+        if(!f){ clearAttachedFile(); return; }
+        commAttachName.textContent = "Attached: " + f.name + " (" + formatBytes(f.size) + ")";
+        commAttachBar.classList.add("on");
+      };
+    }
+    if(commAttachClear){ commAttachClear.onclick = clearAttachedFile; }
 
     async function sendCommMsg(){
       var txt = commInput.value.trim();
-      var errEl = document.getElementById("commErr");
-      if(errEl) errEl.textContent = "";
-      if(!txt) return;
-      commInput.value = "";
-      if(commSend) commSend.disabled = true;
+      var fileObj = commFile && commFile.files[0];
+      if(!txt && !fileObj) return;
+      commSendErr.style.display = "none";
+      commSendErr.textContent = "";
+      commSend.disabled = true;
+
+      var fd = new FormData();
+      fd.append("action", "send");
+      fd.append("room_id", currentRoom || "");
+      fd.append("message", txt);
+      if(fileObj) fd.append("file", fileObj);
+
       try {
         var res = await fetch("/api/community/", {
           method: "POST",
-          headers: {"Content-Type": "application/json", "X-CSRFToken": getCookie("csrftoken")},
-          body: JSON.stringify({action: "send", room_id: currentRoom, message: txt})
+          headers: {"X-CSRFToken": getCookie("csrftoken")},
+          body: fd
         });
+        var d = await res.json();
         if(!res.ok){
-          var d = {};
-          try { d = await res.json(); } catch(e){}
-          commInput.value = txt;
-          if(errEl) errEl.textContent = d.error || "Could not send message.";
+          commSendErr.textContent = d.error || "Could not send message.";
+          commSendErr.style.display = "block";
           return;
         }
-        await loadCommunity(currentRoom);
-      } catch(e){
-        commInput.value = txt;
-        if(errEl) errEl.textContent = "Network error sending message.";
+        commInput.value = "";
+        clearAttachedFile();
+        var msgsBox = document.getElementById("commMsgs");
+        var emptyEl = document.getElementById("commEmpty");
+        if(emptyEl) emptyEl.remove();
+        if(!msgsBox.querySelector('[data-msg-id="' + d.id + '"]')){
+          msgsBox.insertAdjacentHTML("beforeend", renderBubbleHtml(d));
+        }
+        if(d.id > lastMsgId) lastMsgId = d.id;
+        msgsBox.scrollTop = msgsBox.scrollHeight;
       } finally {
-        if(commSend) commSend.disabled = false;
+        commSend.disabled = false;
       }
     }
     commSend.onclick = sendCommMsg;
@@ -714,20 +844,21 @@
     if(!res.ok) return;
     var data = await res.json();
     var avgRow = document.getElementById("mktAvgRow");
-    if(!(data.averages || []).length){
-      avgRow.innerHTML = '<span class="sub">' + escHtml(t("mAvgEmpty", "No listings yet. Approved farmers can post the first deal.")) + '</span>';
-    } else {
-      avgRow.innerHTML = data.averages.map(function(a){
-        return '<span class="pill g">' + escHtml(a.item_name) + ' · ₹' + Math.round(a.avg_price) + '/' + escHtml(a.unit) + ' · ' + escHtml(a.listing_count) + '</span>';
-      }).join("");
-    }
-    var icons = {crop:"🌾", seed:"🌱", bio:"♻️", chem:"🧪", other:"📦"};
+    var catLabels = {crop:"Crop", seed:"Seed", bio:"Bio", chem:"Chem", other:"Other"};
+    avgRow.innerHTML = (data.averages || []).length
+      ? data.averages.map(function(a){
+          return '<span class="pill g">' + escHtml(a.item_name) + ' · ₹' + Math.round(a.avg_price) + '/' + escHtml(a.unit) + ' · ' + escHtml(a.listing_count) + '</span>';
+        }).join("")
+      : '<span class="sub">' + escHtml(t("mAvgEmpty", "No listings yet. Approved farmers can post the first deal.")) + '</span>';
     document.getElementById("mktGrid").innerHTML = (data.listings || []).map(function(x){
+      var sellerLine = x.seller_code
+        ? 'Seller: ' + escHtml(x.seller_name) + ' (' + escHtml(x.seller_code) + ') · ' + escHtml(x.district)
+        : 'Seller: ' + escHtml(x.seller_name || "Verified Farmer") + ' · ' + escHtml(x.district) + ' (Sign in for ID)';
       return '<div class="card">' +
-        '<div class="row" style="justify-content:space-between"><b>' + (icons[x.category] || "📦") + ' ' + escHtml(x.item_name) + '</b>' + (x.category === "bio" ? '<span class="pill g">♻️</span>' : '') + '</div>' +
+        '<div class="row" style="justify-content:space-between"><b>' + escHtml(x.item_name) + '</b><span class="pill' + (x.category === "bio" ? ' g' : '') + '">' + escHtml(catLabels[x.category] || "Item") + '</span></div>' +
         '<div style="font-size:24px;font-weight:800;color:var(--g)">₹' + escHtml(x.price) + ' <small style="font-size:13px;color:var(--mu)">/ ' + escHtml(x.unit) + '</small></div>' +
         '<div>' + escHtml(x.quantity) + ' ' + escHtml(x.unit) + '</div>' +
-        '<div class="sub" style="margin:4px 0">Seller: ' + escHtml(x.seller_name) + ' (' + escHtml(x.seller_code) + ') · ' + escHtml(x.district) + '</div>' +
+        '<div class="sub" style="margin:4px 0">' + sellerLine + '</div>' +
         (x.is_mine ? '<button type="button" class="btn r sm" data-del="' + escHtml(x.id) + '">Remove</button>' : '') +
         '</div>';
     }).join("");

@@ -33,6 +33,10 @@
           <label class="form-label small fw-semibold">Supported Disease Classes</label>
           <input type="text" name="supported_disease_classes" class="form-control" value="{{ edit_crop.supported_disease_classes|default:'' }}">
         </div>
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="checkbox" id="isMlSupported" name="is_ml_supported" value="1" {% if edit_crop.is_ml_supported %}checked{% endif %}>
+          <label class="form-check-label small fw-semibold" for="isMlSupported">Supported by CNN Image Classifier</label>
+        </div>
         <div class="mb-3">
           <label class="form-label small fw-semibold">Description</label>
           <textarea name="description" class="form-control" rows="2">{{ edit_crop.description|default:'' }}</textarea>
@@ -58,6 +62,11 @@
                 <td>
                   <div class="fw-bold">{{ c.name }}</div>
                   <small class="text-muted fst-italic">{{ c.scientific_name|default:"—" }}</small>
+                  {% if c.is_ml_supported %}
+                    <div><span class="badge text-bg-success-subtle text-success border mt-1">CNN Classifier</span></div>
+                  {% else %}
+                    <div><span class="badge text-bg-light text-muted border mt-1">Knowledge Base Only</span></div>
+                  {% endif %}
                 </td>
                 <td><div>{{ c.category }}</div><small class="text-muted">{{ c.growing_season|default:"—" }}</small></td>
                 <td><span class="badge text-bg-light border">{{ c.disease_count }}</span></td>

@@ -1,6 +1,6 @@
 # CropSathi AI — Farmer Crop Disease Detection, Peer-to-Peer Advisory & Admin Portal
 
-**CropSathi AI** is an end-to-end Django agricultural platform combining a **farmer-facing web app** (multilingual leaf disease diagnosis, AI Mentor, peer-to-peer farmer community & market, government schemes, and Agmarknet/e-NAM links) with a protected, role-based **Admin Portal** backed by the same SQLite/PostgreSQL database.
+**CropSathi AI** is an end-to-end Django agricultural platform combining a **farmer-facing web app** (multilingual leaf disease diagnosis, AI Mentor with Perplexity API + knowledge-base fallback, peer-to-peer farmer community & prototype listing board, government scheme summaries, and external Agmarknet/e-NAM links) with a protected, role-based **Admin Portal** backed by the same SQLite/PostgreSQL database.
 
 ---
 
@@ -42,7 +42,7 @@ New farmers must be verified by an administrator before they can sign in or use 
    - While `verification_status` is `pending`, `rejected`, or `suspended`, signing in at `/login/` is blocked and protected routes (`/profile/`, `/detect-disease/`, `/my-predictions/`, `/farmer-feedback/`, `/api/community/`, `/api/diagnose/`) deny access.
 3. **Sign In After Approval (`/login/`)**:
    - Once an admin clicks **Approve**, the farmer can immediately log in using either their **Email** or **Farmer ID (`CS-XXXXXX`)** and password.
-   - Signed-in farmers see a red **Logout** button in the top header and inside their dashboard card. Sessions also **automatically log out when the server stops/restarts** (`AutoLogoutOnServerRestartMiddleware`) or when the browser closes (`SESSION_EXPIRE_AT_BROWSER_CLOSE = True`).
+   - Signed-in farmers see a red **Logout** button in the top header and inside their dashboard card. When `AUTO_LOGOUT_ON_RESTART=True` (the default for single-process local runs), `AutoLogoutOnServerRestartMiddleware` also clears sessions on server restart, alongside `SESSION_EXPIRE_AT_BROWSER_CLOSE = True`. Set `AUTO_LOGOUT_ON_RESTART=False` for multi-worker or shared-session deployments.
 
 ---
 
@@ -52,17 +52,22 @@ Approved farmers can connect directly with other verified farmers without exposi
 
 ### A. Peer-to-Peer Village & Direct Farmer Chat (`/#community` & `/api/community/`)
 1. Sign in as an approved farmer and scroll to **Community** (`/#community`).
-2. **District Village Group**: Automatically joins `Village Group` (`g_<district>`) to broadcast questions and crop alerts with verified farmers in your district.
+2. **District Village Group**: Automatically joins your own district's `Village Group` (`g_<district>`) to broadcast questions and crop alerts with verified farmers in your district (cross-district room access is blocked with `403`).
 3. **Nearby Approved Farmers**: Click any farmer listed under *Nearby approved farmers* to start a private peer-to-peer chat room (`dm_<CODE1>_<CODE2>`).
 4. **Add Any Peer by Farmer ID (`CS-XXXXXX`)**:
    - Ask a peer for their `CS-XXXXXX` Farmer ID (shown on their dashboard card).
    - Type their `CS-XXXXXX` ID into the **Add by Farmer ID** box and press `+`.
    - CropSathi verifies the ID belongs to an approved farmer and opens a persistent 1-to-1 chat room backed by `CommunityMessage` in the database.
+5. **Real-Time WhatsApp Layout, Live Timestamps & Secure File Sharing**:
+   - Messages from other farmers appear on the **left** with their **name + Farmer ID** displayed at the top of the bubble; your own messages appear on the **right** with live local timestamps (`Asia/Kolkata`) and `✓✓`.
+   - New messages poll automatically every 2.5 seconds (`?after_id=`) with a live clock indicator in the room header.
+   - Use the **File** button to send photos (`JPG`, `PNG`, `WebP`) or documents (`PDF`, `TXT`, `CSV`, `DOC`, `DOCX`, up to 5 MB). Attachments are stored under `media/community_files/` and served exclusively to authorized room participants via `protected_media`.
 
-### B. Peer-to-Peer Farmer Market (`/#market` & `/api/market/`)
+### B. Peer-to-Peer Farmer Listing Board (`/#market` & `/api/market/`)
 1. **Browse Deals**: Filter live farmer listings by `All`, `Crop`, `Seed`, `Bio fertiliser`, `Chemical fertiliser`, or `Other`, and view live average asking prices per item/unit.
-2. **Post a Listing**: Approved farmers switch to the **Post a listing** tab, select category/item/quantity/unit/price (₹), and publish directly to the database. Sellers can remove their own listings at any time.
-3. **Official Mandi Links**: Direct links to **Agmarknet** (`https://agmarknet.gov.in`) and **e-NAM** (`https://enam.gov.in`).
+2. **Privacy Policy for Seller Identity**: Anonymous visitors see `"Verified Farmer"` and a broad region/state label only — legal full names and Farmer IDs (`CS-XXXXXX`) are shown only to signed-in approved farmers.
+3. **Post a Listing**: Approved farmers switch to the **Post a listing** tab, select category/item/quantity/unit/price (₹), and publish directly to the database. Sellers can remove their own listings at any time. *(Note: This prototype listing board does not process payments, orders, or escrow.)*
+4. **External Official Mandi Links**: Direct external links to **Agmarknet** (`https://agmarknet.gov.in`) and **e-NAM** (`https://enam.gov.in`) — live mandi prices are not fetched in-app via API.
 
 ---
 
@@ -72,10 +77,10 @@ Approved farmers can connect directly with other verified farmers without exposi
 There are **no hardcoded or default `admin/admin` credentials** in this project. Because `db.sqlite3` is not committed to Git, a fresh setup starts with **zero admin accounts**.
 
 #### Option A — Interactive Super Admin Creation (Username + Gmail, Prompts Safely for Password)
-Run these commands in your terminal after `python manage.py migrate` and `python manage.py seed_cropsathi`:
+Run these commands inside your cloned repository after `python manage.py migrate` and `python manage.py seed_cropsathi`:
 
 ```bash
-cd /Users/arindamganguly/Cropic/Cropic
+cd Cropic
 source .venv/bin/activate
 python manage.py createsuperuser --username myadmin --email myemail@gmail.com
 ```
@@ -83,7 +88,7 @@ Type and confirm your **Password** when prompted. A Django superuser automatical
 
 #### Option B — Single-Command Super Admin Creation (Username + Gmail + Password)
 ```bash
-cd /Users/arindamganguly/Cropic/Cropic
+cd Cropic
 source .venv/bin/activate
 DJANGO_SUPERUSER_PASSWORD='YourStrongPassword@2026' python manage.py createsuperuser --noinput --username myadmin --email myemail@gmail.com
 ```
@@ -132,14 +137,14 @@ Once signed in as a **Super Admin**, go to **Settings** (`http://127.0.0.1:8000/
 - **Manage Crops (`/admin-portal/crops/`)**: Add, edit, or archive crops and supported disease classes.
 - **Manage Disease Knowledge Base (`/admin-portal/diseases/`)**: Create/edit symptoms, prevention, and treatment guidance with `Draft` / `Published` / `Archived` review states (only `Published` entries appear on `/resources/` and AI Mentor fallback).
 - **Handle Farmer Feedback (`/admin-portal/feedback/`)**: Filter `New` / `In Progress` / `Resolved`, add internal `admin_notes`, and record handler/timestamp.
-- **Export Reports & Inspect Audit Trail (`/admin-portal/reports/`, `/admin-portal/activity/`)**: Date-filtered breakdowns, CSV downloads for registrations & predictions, and immutable `AuditLog` entries.
+- **Export Reports & Inspect Audit Trail (`/admin-portal/reports/`, `/admin-portal/activity/`)**: Date-filtered breakdowns, CSV downloads for registrations & predictions, and read-only append-only `AuditLog` entries (Django admin and ORM prevent editing or deleting audit rows; PostgreSQL DB-role restrictions can enforce database-level immutability in production).
 
 ---
 
-## 4. How Disease Detection Percentage & Model Accuracy Work
+## 4. How Disease Detection Percentage, Crop Support & AI Mentor Work
 
 ### Measured Model Performance (`InceptionV3-CropSathi-29c`)
-Trained with [train_inception.py](train_inception.py) on the 29-class Kaggle PlantVillage dataset (`snikhilrao/crop-disease-detection-dataset`) and recorded in [model_metrics.json](model_metrics.json):
+Trained with [train_inception.py](train_inception.py) using staged atomic artifact publishing on a Kaggle PlantVillage split (`snikhilrao/crop-disease-detection-dataset`) and recorded in [model_metrics.json](model_metrics.json). *(Note: these benchmark percentages measure held-out dataset splits and do not guarantee field accuracy across arbitrary farm photographs or lighting conditions.)*
 
 | Metric | Value | Sample Size |
 |---|---|---|
@@ -171,7 +176,15 @@ When a farmer uploads a leaf photo at `/detect-disease/` or `/#diagnose`:
    - When the selected crop (e.g., `Tomato`, `Potato`, `Apple`) matches trained classes in `model_labels.json`, candidates for that crop are normalized (`sub_probs / sum`) to show the **Top 3 Model Candidates** with exact confidence percentages (e.g., `98.3%`, `1.5%`, `0.2%`).
    - If the selected crop is not yet in the trained model (e.g., `Rice` or `Cotton`), CropSathi warns clearly instead of pretending it was trained on that crop.
    - If the top confidence is **below `60%`**, CropSathi displays a low-confidence warning advising not to spray yet and to consult the nearest KVK.
-   - If TensorFlow or `model_inception.h5` is missing, CropSathi returns HTTP `503` / `"Prediction service unavailable"` and never fakes a prediction.
+   - If TensorFlow or `model_inception.h5` is missing (or model/label/metric counts mismatch), CropSathi returns HTTP `503` / `"Prediction service unavailable"` and never fakes a prediction.
+
+### Crop Catalogue vs. ML Classifier Support
+- Seeded ML-supported crops (`is_ml_supported=True`, **9 crops / 29 classes**): **Apple, Bell Pepper, Cherry, Corn (Maize), Grape, Peach, Potato, Strawberry, Tomato**.
+- Knowledge-base-only seeded crops (`is_ml_supported=False`): **Rice, Cotton** — these provide curated disease guidance in the knowledge base and warn users that they are not yet covered by the shipped 29-class CNN weights.
+
+### AI Mentor Modes (`/api/mentor/`)
+- When `PERPLEXITY_API_KEY` is configured on the server, queries go through Perplexity's `sonar` model with safety prompts instructing the assistant never to invent pesticide dosages.
+- When `PERPLEXITY_API_KEY` is blank or unreachable, CropSathi uses a **deterministic rule-based and database knowledge-base fallback** (matching published `Disease` records plus multilingual advisories), not a locally trained generative LLM. Both paths enforce per-client rate limits and a `2,000`-character message limit.
 
 ---
 
@@ -233,19 +246,23 @@ python manage.py test -v 2
 
 | Variable | Purpose | Default |
 |---|---|---|
-| `SECRET_KEY` | Django cryptographic secret key | Dev fallback (set in prod) |
-| `DEBUG` | `True` for local, `False` in production | `True` |
+| `SECRET_KEY` | Django cryptographic secret key (`>= 32` chars) | Dev-only fallback when `DEBUG=True`; **required** when `DEBUG=False` |
+| `DEBUG` | `True` only for local dev; defaults safe (`False`) | `False` |
 | `ALLOWED_HOSTS` | Comma-separated hostnames | `localhost,127.0.0.1,.onrender.com,.hf.space` |
 | `CSRF_TRUSTED_ORIGINS` | Comma-separated HTTPS origins | `https://*.onrender.com,https://*.hf.space` |
-| `PERPLEXITY_API_KEY` | Optional server-side Perplexity AI key | `""` (DB knowledge base fallback) |
+| `REDIS_URL` | Shared Redis cache for multi-worker rate limiting | `""` (`LocMemCache` for single-process local dev) |
+| `USE_X_FORWARDED_FOR` | Honor `X-Forwarded-For` behind a trusted proxy | `False` |
+| `TRUSTED_PROXY_IPS` | Comma-separated trusted reverse proxy IPs | `""` |
+| `MEDIA_ROOT` | Persistent upload storage path | `<BASE_DIR>/media` |
+| `PERPLEXITY_API_KEY` | Optional server-side Perplexity AI key | `""` (rule/DB knowledge-base fallback) |
 | `MODEL_PATH` | Path to Inception HDF5 weights | `<BASE_DIR>/model_inception.h5` |
-| `AUTO_LOGOUT_ON_RESTART` | Invalidate sessions when server restarts | `True` |
-| `DB_ENGINE` | Set to `postgresql` in production | SQLite (`db.sqlite3`) |
-| `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` | PostgreSQL settings | — |
+| `AUTO_LOGOUT_ON_RESTART` | Invalidate sessions when server restarts | `True` (set `False` for multi-worker prod) |
+| `DATABASE_URL` | Optional PostgreSQL connection URL | SQLite (`db.sqlite3`) when unset |
+| `DB_ENGINE`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` | Alternative explicit PostgreSQL settings | — |
 
 ### Production Checklist
-1. Set `DEBUG=False`, a unique `SECRET_KEY`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, and `AUTO_LOGOUT_ON_RESTART=False` if running multi-worker Gunicorn behind sticky/shared sessions.
-2. Configure PostgreSQL (`DB_ENGINE=postgresql`) and regular backups of PostgreSQL + `media/`.
-3. Run `python manage.py collectstatic --noinput` and `python manage.py migrate`.
-4. Ensure `model_inception.h5` is pulled via Git LFS (`git lfs pull`).
-5. Run behind HTTPS with `gunicorn farmersproject.wsgi:application --bind 0.0.0.0:8000 --workers 1 --timeout 180`.
+1. Set `DEBUG=False`, a unique `>= 32`-character `SECRET_KEY`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, `REDIS_URL`, and `AUTO_LOGOUT_ON_RESTART=False` for multi-worker deployments.
+2. Configure **persistent managed PostgreSQL** (`DATABASE_URL` or `DB_ENGINE=postgresql`) and **persistent shared storage / object storage** (`MEDIA_ROOT`) — do not rely on local SQLite or ephemeral `/tmp` directories in serverless/multi-instance hosting.
+3. Run `python manage.py check --deploy`, `python manage.py collectstatic --noinput`, and `python manage.py migrate --noinput`.
+4. Ensure `model_inception.h5` is pulled via Git LFS (`git lfs pull`) and validated against `model_labels.json` and `model_metrics.json`.
+5. Run behind HTTPS with `gunicorn farmersproject.wsgi:application --bind 0.0.0.0:8000 --workers 1 --timeout 180` and configure reverse-proxy upload limits alongside `USE_X_FORWARDED_FOR` / `TRUSTED_PROXY_IPS`.

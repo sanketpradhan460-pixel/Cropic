@@ -1,7 +1,9 @@
 from pathlib import Path
 import os
-import urllib.parse
+from urllib.parse import unquote, urlparse
 import uuid
+
+from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 IS_VERCEL = bool(os.environ.get("VERCEL"))
@@ -10,6 +12,13 @@ AUTO_LOGOUT_ON_RESTART = os.environ.get(
     "AUTO_LOGOUT_ON_RESTART",
     "False" if IS_VERCEL else "True",
 ).lower() in ("1", "true", "yes")
+
+_DEV_FALLBACK_SECRET = "django-insecure-local-development-key-change-in-production"
+_DISALLOWED_PROD_SECRETS = {
+    "",
+    _DEV_FALLBACK_SECRET,
+    "replace-with-a-strong-random-secret-key",
+}
 
 
 def _load_dotenv(env_path: Path) -> None:
@@ -26,14 +35,29 @@ def _load_dotenv(env_path: Path) -> None:
         os.environ.setdefault(key, value)
 
 
+def validate_production_settings(debug: bool, secret_key: str) -> str:
+    """Reject missing or development fallback secrets when DEBUG is False."""
+    if debug:
+        return secret_key or _DEV_FALLBACK_SECRET
+    cleaned = (secret_key or "").strip()
+    if (
+        cleaned in _DISALLOWED_PROD_SECRETS
+        or cleaned.startswith("django-insecure-")
+        or len(cleaned) < 32
+    ):
+        raise ImproperlyConfigured(
+            "A strong SECRET_KEY (at least 32 characters, non-placeholder) is required when DEBUG=False."
+        )
+    return cleaned
+
+
 _load_dotenv(BASE_DIR / ".env")
 
-SECRET_KEY = os.environ.get(
-    "SECRET_KEY",
-    "django-insecure-local-development-key-change-in-production",
+DEBUG = os.environ.get("DEBUG", "False").lower() in ("1", "true", "yes")
+SECRET_KEY = validate_production_settings(
+    DEBUG,
+    os.environ.get("SECRET_KEY", _DEV_FALLBACK_SECRET if DEBUG else ""),
 )
-
-DEBUG = os.environ.get("DEBUG", "True").lower() in ("1", "true", "yes")
 
 ALLOWED_HOSTS = [
     h.strip()
@@ -66,11 +90,34 @@ INSTALLED_APPS = [
 ]
 
 PERPLEXITY_API_KEY = os.environ.get("PERPLEXITY_API_KEY", "")
-DATA_GOV_API_KEY = os.environ.get("DATA_GOV_API_KEY", "")
 MODEL_PATH = os.environ.get("MODEL_PATH", str(BASE_DIR / "model_inception.h5"))
 MOCK_ML_INFERENCE = os.environ.get("MOCK_ML_INFERENCE", "False").lower() in ("1", "true", "yes")
 PRELOAD_ML_MODEL = os.environ.get("PRELOAD_ML_MODEL", "False").lower() in ("1", "true", "yes")
 PREDICTION_CACHE_MAX_SIZE = int(os.environ.get("PREDICTION_CACHE_MAX_SIZE", "256"))
+
+# Reverse-proxy & rate-limit settings (only honor X-Forwarded-For behind trusted proxies)
+USE_X_FORWARDED_FOR = os.environ.get("USE_X_FORWARDED_FOR", "False").lower() in ("1", "true", "yes")
+TRUSTED_PROXY_IPS = [
+    ip.strip()
+    for ip in os.environ.get("TRUSTED_PROXY_IPS", "").split(",")
+    if ip.strip()
+]
+
+REDIS_URL = (os.environ.get("REDIS_URL") or os.environ.get("KV_URL") or "").strip()
+if REDIS_URL:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "LOCATION": REDIS_URL,
+        }
+    }
+else:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "cropsathi-local-cache",
+        }
+    }
 
 LANGUAGES = [
     ("en", "English"),
@@ -125,15 +172,15 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "farmersproject.wsgi.application"
 
-_db_url = os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL")
-if _db_url:
-    _parsed_db = urllib.parse.urlparse(_db_url)
+_db_url = (os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL") or "").strip()
+if _db_url.startswith(("postgres://", "postgresql://")):
+    _parsed_db = urlparse(_db_url)
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.postgresql",
-            "NAME": _parsed_db.path.lstrip("/"),
-            "USER": urllib.parse.unquote(_parsed_db.username or ""),
-            "PASSWORD": urllib.parse.unquote(_parsed_db.password or ""),
+            "NAME": _parsed_db.path.lstrip("/") or "cropsathi",
+            "USER": unquote(_parsed_db.username or "cropsathi"),
+            "PASSWORD": unquote(_parsed_db.password or ""),
             "HOST": _parsed_db.hostname or "localhost",
             "PORT": str(_parsed_db.port or 5432),
         }
@@ -175,10 +222,19 @@ STATICFILES_DIRS = [os.path.join(BASE_DIR, "assets/static")]
 WHITENOISE_USE_FINDERS = IS_VERCEL
 
 MEDIA_URL = "/media/"
-MEDIA_ROOT = os.environ.get(
-    "MEDIA_ROOT",
-    "/tmp/media" if IS_VERCEL else os.path.join(BASE_DIR, "media"),
-)
+MEDIA_ROOT = os.environ.get("MEDIA_ROOT", os.path.join(BASE_DIR, "media"))
+
+if os.environ.get("BLOB_READ_WRITE_TOKEN", "").strip():
+    STORAGES = {
+        "default": {
+            "BACKEND": "farmersproject.blob_storage.VercelPrivateBlobStorage",
+        },
+        "staticfiles": {
+            "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"
+            if not DEBUG
+            else "django.contrib.staticfiles.storage.StaticFilesStorage",
+        },
+    }
 
 LOGIN_URL = "/login/"
 LOGIN_REDIRECT_URL = "/"
@@ -198,7 +254,10 @@ if not DEBUG:
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SECURE_HSTS_PRELOAD = True
     SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_REFERRER_POLICY = "same-origin"
 
 MAX_UPLOAD_SIZE_BYTES = 5 * 1024 * 1024  # 5 MB
+DATA_UPLOAD_MAX_MEMORY_SIZE = MAX_UPLOAD_SIZE_BYTES + (256 * 1024)
+FILE_UPLOAD_MAX_MEMORY_SIZE = MAX_UPLOAD_SIZE_BYTES
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"

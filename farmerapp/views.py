@@ -9,27 +9,30 @@ from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.models import User as AuthUser
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
+from django.core.files.storage import default_storage
 from django.core.paginator import Paginator
-from django.db import connection, transaction
+from django.db import IntegrityError, connection, transaction
 from django.db.models import Avg, Count, Q
 from django.http import FileResponse, Http404, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.utils._os import safe_join
 from django.utils import timezone
+from django.utils._os import safe_join
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.text import slugify
 from django.views.decorators.csrf import ensure_csrf_cookie
+from PIL import Image
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from adminportal.roles import (
     approved_farmer_required,
     clear_failed_attempts,
+    consume_rate_limit,
     is_admin_portal_user,
     is_rate_limited,
     log_audit_event,
     record_failed_attempt,
 )
-from farmerapp.ai_service import ask_crop_mentor
+from farmerapp.ai_service import LANG_NAMES, ask_crop_mentor
 from farmerapp.ml_service import (
     get_inference_status,
     inspect_image_quality,
@@ -293,38 +296,43 @@ def _create_farmer_account(data, uploaded_photo=None) -> tuple[FarmerProfile | N
     if errors:
         return None, errors
 
-    with transaction.atomic():
-        auth_user = AuthUser.objects.create_user(
-            username=email,
-            email=email,
-            password=password,
-            first_name=full_name.split()[0][:30],
-            last_name=" ".join(full_name.split()[1:])[:150],
-            is_active=True,
-            is_staff=False,
-        )
-        profile = FarmerProfile.objects.create(
-            user=auth_user,
-            full_name=full_name,
-            phone=phone,
-            village=village,
-            district=district,
-            state=state,
-            primary_crop=primary_crop,
-            preferred_language=preferred_language,
-            id_type=id_type,
-            id_last4=id_last4,
-            profile_photo=uploaded_photo,
-            verification_status=FarmerProfile.STATUS_PENDING,
-        )
-        log_audit_event(
-            actor=auth_user,
-            action="farmer_registered",
-            entity_type="FarmerProfile",
-            entity_id=profile.pk,
-            summary=f"New farmer registration submitted by {full_name} ({profile.farmer_code}), status=pending.",
-            metadata={"district": district, "farmer_code": profile.farmer_code},
-        )
+    try:
+        with transaction.atomic():
+            if AuthUser.objects.select_for_update().filter(Q(username__iexact=email) | Q(email__iexact=email)).exists():
+                return None, ["An account with this email already exists."]
+            auth_user = AuthUser.objects.create_user(
+                username=email,
+                email=email,
+                password=password,
+                first_name=full_name.split()[0][:30],
+                last_name=" ".join(full_name.split()[1:])[:150],
+                is_active=True,
+                is_staff=False,
+            )
+            profile = FarmerProfile.objects.create(
+                user=auth_user,
+                full_name=full_name[:120],
+                phone=phone,
+                village=village[:100],
+                district=district[:100],
+                state=state[:100],
+                primary_crop=primary_crop[:60],
+                preferred_language=preferred_language,
+                id_type=id_type,
+                id_last4=id_last4,
+                profile_photo=uploaded_photo,
+                verification_status=FarmerProfile.STATUS_PENDING,
+            )
+            log_audit_event(
+                actor=auth_user,
+                action="farmer_registered",
+                entity_type="FarmerProfile",
+                entity_id=profile.pk,
+                summary=f"New farmer registration submitted by {full_name} ({profile.farmer_code}), status=pending.",
+                metadata={"district": district, "farmer_code": profile.farmer_code},
+            )
+    except IntegrityError:
+        return None, ["An account with this email already exists."]
     return profile, []
 
 
@@ -337,6 +345,14 @@ def farmerregister(request):
     form_data = {}
     if request.method == "POST":
         form_data = request.POST
+        if consume_rate_limit(request, "farmer_register", limit=10, window=600):
+            messages.error(request, "Too many registration attempts. Please wait a few minutes and try again.")
+            return render(
+                request,
+                "farmer/farmer-register.html",
+                {"form_data": form_data, "crops": Crop.objects.filter(is_active=True).order_by("name")},
+                status=429,
+            )
         profile, errors = _create_farmer_account(
             request.POST,
             request.FILES.get("profile_photo") or request.FILES.get("profile"),
@@ -548,6 +564,10 @@ def _run_and_record_prediction(farmer: FarmerProfile, uploaded_image, crop_label
     if not valid:
         return None, None, err_msg
 
+    uploaded_image.seek(0)
+    image_bytes = uploaded_image.read()
+    uploaded_image.seek(0)
+
     crop_obj = Crop.objects.filter(Q(slug__iexact=crop_label) | Q(name__iexact=crop_label)).first()
     crop_name = crop_obj.name if crop_obj else (crop_label or "Unknown Crop")
 
@@ -568,9 +588,10 @@ def _run_and_record_prediction(farmer: FarmerProfile, uploaded_image, crop_label
     )
 
     outcome = predict_crop_disease(
-        pred_record.uploaded_image.path,
+        pred_record.uploaded_image.name,
         quality_warnings=quality_warnings,
         crop_hint=crop_name,
+        image_bytes=image_bytes,
     )
     if not outcome.available:
         pred_record.inference_status = "unavailable"
@@ -689,12 +710,29 @@ def chatbot(request):
     """Dedicated AI Mentor page."""
     farmer = _get_approved_profile(request)
     if request.method == "POST":
-        user_message = (request.POST.get("message") or "").strip()
-        language = (request.POST.get("language") or (farmer.preferred_language if farmer else "en")).strip()
-        if user_message:
-            result = ask_crop_mentor(user_message, language=language)
-            _record_ai_turn(request, farmer, language, user_message, result)
+        rate_ident = farmer.farmer_code if farmer else "guest"
+        mentor_limit = 40 if farmer else 15
+        if consume_rate_limit(request, "ai_mentor", identifier=rate_ident, limit=mentor_limit, window=300):
+            messages.error(request, "Too many AI Mentor requests. Please wait a few minutes and try again.")
             return redirect("chatbot")
+
+        user_message = (request.POST.get("message") or "").strip()
+        raw_lang = (request.POST.get("language") or (farmer.preferred_language if farmer else "en")).strip().lower()
+        language = raw_lang if raw_lang in LANG_NAMES else "en"
+
+        if not user_message:
+            messages.error(request, "Please enter a question before submitting.")
+            return redirect("chatbot")
+        if len(user_message) > MAX_MENTOR_MESSAGE_LENGTH:
+            messages.error(request, f"Message cannot exceed {MAX_MENTOR_MESSAGE_LENGTH} characters.")
+            return redirect("chatbot")
+
+        result = ask_crop_mentor(user_message, language=language)
+        if farmer:
+            _record_ai_turn(request, farmer, language, user_message, result)
+        else:
+            messages.info(request, result["reply"])
+        return redirect("chatbot")
 
     conversations = _get_ai_history(request, farmer, limit=50)
 
@@ -719,7 +757,7 @@ def api_health(request):
         connection.ensure_connection()
     except Exception as exc:
         db_ok = False
-        db_error = str(exc)
+        db_error = str(exc) if settings.DEBUG else "Database connection failed."
 
     inference = get_inference_status()
     payload = {
@@ -739,8 +777,13 @@ def api_health(request):
 @require_POST
 def api_farmer_register(request):
     """POST /api/farmer/register/ — create a pending farmer application."""
+    if consume_rate_limit(request, "farmer_register", limit=10, window=600):
+        return JsonResponse(
+            {"error": "Too many registration attempts. Please try again later."},
+            status=429,
+        )
     payload = request.POST or {}
-    if not payload and request.content_type == "application/json":
+    if not payload and request.content_type and request.content_type.startswith("application/json"):
         import json
 
         try:
@@ -856,6 +899,9 @@ def api_diagnose(request):
     )
 
 
+MAX_MENTOR_MESSAGE_LENGTH = 2000
+
+
 @require_http_methods(["GET", "POST"])
 def api_mentor(request):
     """GET/POST /api/mentor/ — CropSathi AI mentor endpoint with persistent history."""
@@ -865,7 +911,15 @@ def api_mentor(request):
     if request.method == "GET":
         return JsonResponse({"history": _get_ai_history(request, farmer, limit=30)})
 
-    if request.content_type == "application/json":
+    rate_ident = farmer.farmer_code if farmer else "guest"
+    mentor_limit = 40 if farmer else 15
+    if consume_rate_limit(request, "ai_mentor", identifier=rate_ident, limit=mentor_limit, window=300):
+        return JsonResponse(
+            {"error": "Too many AI Mentor requests. Please wait a few minutes and try again."},
+            status=429,
+        )
+
+    if request.content_type and request.content_type.startswith("application/json"):
         try:
             data = json.loads(request.body.decode("utf-8"))
         except Exception:
@@ -873,10 +927,24 @@ def api_mentor(request):
     else:
         data = request.POST
 
-    message = (data.get("message") or "").strip()
-    language = (data.get("language") or (farmer.preferred_language if farmer else "en")).strip()
+    raw_message = data.get("message")
+    message = (str(raw_message) if raw_message is not None else "").strip()
     if not message:
         return JsonResponse({"error": "Message is required."}, status=400)
+    if len(message) > MAX_MENTOR_MESSAGE_LENGTH:
+        return JsonResponse(
+            {"error": f"Message cannot exceed {MAX_MENTOR_MESSAGE_LENGTH} characters."},
+            status=400,
+        )
+
+    raw_lang = data.get("language")
+    default_lang = farmer.preferred_language if farmer else "en"
+    language = default_lang if raw_lang is None or str(raw_lang).strip() == "" else str(raw_lang).strip().lower()
+    if language not in LANG_NAMES:
+        return JsonResponse(
+            {"error": f"Unsupported language code '{language}'."},
+            status=400,
+        )
 
     result = ask_crop_mentor(message, language=language)
     created_at = _record_ai_turn(request, farmer, language, message, result)
@@ -890,19 +958,102 @@ def api_mentor(request):
     )
 
 
+COMMUNITY_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
+COMMUNITY_DOC_EXTS = {".pdf", ".txt", ".csv", ".doc", ".docx"}
+
+
+def _validate_community_attachment(uploaded_file) -> tuple[bool, str, str]:
+    """Validate chat file size, safe extension, and image integrity."""
+    if uploaded_file is None:
+        return True, "", ""
+    max_bytes = getattr(settings, "MAX_UPLOAD_SIZE_BYTES", 5 * 1024 * 1024)
+    if uploaded_file.size > max_bytes:
+        return False, "", "Attached file exceeds the 5 MB limit."
+    ext = Path(uploaded_file.name or "").suffix.lower()
+    if ext in COMMUNITY_IMAGE_EXTS:
+        try:
+            uploaded_file.seek(0)
+            with Image.open(uploaded_file) as im:
+                im.verify()
+        except Exception:
+            return False, "", "Attached image is corrupted or unsupported."
+        finally:
+            uploaded_file.seek(0)
+        return True, "image", ""
+    if ext in COMMUNITY_DOC_EXTS:
+        return True, ("pdf" if ext == ".pdf" else "file"), ""
+    return (
+        False,
+        "",
+        "Unsupported file type. Allowed: JPG, PNG, WebP, PDF, TXT, CSV, DOC, DOCX.",
+    )
+
+
+def _serialize_community_message(m: CommunityMessage, viewer_farmer: FarmerProfile) -> dict:
+    local_dt = timezone.localtime(m.created_at)
+    return {
+        "id": m.pk,
+        "room_id": m.room_id,
+        "sender_code": m.sender.farmer_code,
+        "sender_name": m.sender.full_name,
+        "is_me": m.sender_id == viewer_farmer.pk,
+        "message": m.message,
+        "attachment_url": m.attachment.url if m.attachment else "",
+        "attachment_name": m.attachment_name or "",
+        "attachment_kind": m.attachment_kind or "",
+        "attachment_size": m.attachment_size or 0,
+        "created_at": local_dt.strftime("%I:%M %p").lstrip("0"),
+        "created_date": local_dt.strftime("%d %b %Y"),
+        "created_at_iso": local_dt.isoformat(),
+    }
+
+
+def _validate_community_room(
+    farmer: FarmerProfile, room_id: str, default_room: str
+) -> tuple[FarmerProfile | None, str, int]:
+    """Validate group or direct-message room IDs for the authenticated farmer."""
+    if not room_id:
+        return None, "Invalid room ID.", 400
+    if room_id.startswith("dm_"):
+        parts = room_id.split("_")
+        if len(parts) != 3 or farmer.farmer_code not in parts[1:]:
+            return None, "Unauthorized chat room.", 403
+        other_code = parts[2] if parts[1] == farmer.farmer_code else parts[1]
+        if other_code == farmer.farmer_code:
+            return None, "Self-chat is not allowed.", 403
+        peer = FarmerProfile.objects.filter(
+            farmer_code=other_code,
+            verification_status=FarmerProfile.STATUS_APPROVED,
+        ).first()
+        if peer is None:
+            return None, "Recipient farmer not found.", 404
+        expected_room = "dm_" + "_".join(sorted([farmer.farmer_code, peer.farmer_code]))
+        if room_id != expected_room:
+            return None, "Unauthorized chat room.", 403
+        return peer, "", 200
+    if room_id != default_room:
+        if room_id.startswith("g_"):
+            return None, "Unauthorized village group.", 403
+        return None, "Invalid room ID.", 400
+    return None, "", 200
+
+
 @approved_farmer_required
 @require_http_methods(["GET", "POST"])
 def api_community(request):
-    """GET/POST /api/community/ — village group & Farmer ID direct chat."""
+    """GET/POST /api/community/ — real-time village group & Farmer ID direct chat with file sharing."""
     farmer = request.user.farmer_profile
     default_room = f"g_{slugify(farmer.district) or 'general'}"
 
     if request.method == "POST":
         import json
 
-        try:
-            data = json.loads(request.body.decode("utf-8"))
-        except Exception:
+        if request.content_type and request.content_type.startswith("application/json"):
+            try:
+                data = json.loads(request.body.decode("utf-8"))
+            except Exception:
+                return JsonResponse({"error": "Invalid JSON."}, status=400)
+        else:
             data = request.POST
 
         action = (data.get("action") or "send").strip()
@@ -912,8 +1063,10 @@ def api_community(request):
                 farmer_code=target_code,
                 verification_status=FarmerProfile.STATUS_APPROVED,
             ).first()
-            if not target or target.pk == farmer.pk:
+            if not target:
                 return JsonResponse({"error": "Approved farmer ID not found."}, status=404)
+            if target.pk == farmer.pk:
+                return JsonResponse({"error": "Self-chat is not allowed."}, status=403)
             pair = sorted([farmer.farmer_code, target.farmer_code])
             room_id = f"dm_{pair[0]}_{pair[1]}"
             return JsonResponse(
@@ -930,62 +1083,58 @@ def api_community(request):
 
         room_id = (data.get("room_id") or default_room).strip()[:80]
         msg_text = (data.get("message") or "").strip()
-        if not msg_text:
-            return JsonResponse({"error": "Message cannot be empty."}, status=400)
+        uploaded_file = request.FILES.get("file")
 
-        recipient = None
-        if room_id.startswith("dm_"):
-            parts = room_id.split("_")
-            if len(parts) == 3 and farmer.farmer_code in parts[1:]:
-                other_code = parts[2] if parts[1] == farmer.farmer_code else parts[1]
-                recipient = FarmerProfile.objects.filter(
-                    farmer_code=other_code,
-                    verification_status=FarmerProfile.STATUS_APPROVED,
-                ).first()
-                if recipient is None:
-                    return JsonResponse({"error": "Recipient farmer not found."}, status=404)
-            else:
-                return JsonResponse({"error": "Unauthorized chat room."}, status=403)
-        elif not room_id.startswith("g_"):
-            return JsonResponse({"error": "Invalid room ID."}, status=400)
+        if not msg_text and not uploaded_file:
+            return JsonResponse({"error": "Enter a message or attach a file."}, status=400)
+
+        ok, att_kind, att_err = _validate_community_attachment(uploaded_file)
+        if not ok:
+            return JsonResponse({"error": att_err}, status=400)
+
+        recipient, err_msg, err_status = _validate_community_room(farmer, room_id, default_room)
+        if err_msg:
+            return JsonResponse({"error": err_msg}, status=err_status)
 
         created = CommunityMessage.objects.create(
             room_id=room_id,
             sender=farmer,
             recipient=recipient,
             message=msg_text[:1000],
+            attachment=uploaded_file,
+            attachment_name=Path(uploaded_file.name).name[:160] if uploaded_file else "",
+            attachment_kind=att_kind,
+            attachment_size=uploaded_file.size if uploaded_file else None,
         )
+        return JsonResponse(_serialize_community_message(created, farmer), status=201)
+
+    room_id = (request.GET.get("room") or default_room).strip()[:80]
+    active_dm_peer, err_msg, err_status = _validate_community_room(farmer, room_id, default_room)
+    if err_msg:
+        return JsonResponse({"error": err_msg}, status=err_status)
+
+    current_room_title = active_dm_peer.full_name if active_dm_peer else "Village Group"
+    current_room_sub = active_dm_peer.farmer_code if active_dm_peer else farmer.district
+
+    after_id_raw = request.GET.get("after_id")
+    msg_qs = CommunityMessage.objects.filter(room_id=room_id).select_related("sender")
+    if after_id_raw:
+        try:
+            after_id = int(after_id_raw)
+            msg_qs = msg_qs.filter(id__gt=after_id)
+        except ValueError:
+            pass
+        messages_list = [
+            _serialize_community_message(m, farmer)
+            for m in msg_qs.order_by("created_at", "id")[:100]
+        ]
         return JsonResponse(
             {
-                "id": created.pk,
-                "room_id": created.room_id,
-                "sender_code": farmer.farmer_code,
-                "sender_name": farmer.full_name,
-                "message": created.message,
-                "created_at": created.created_at.strftime("%H:%M"),
-            },
-            status=201,
+                "current_room": room_id,
+                "server_time": timezone.localtime(timezone.now()).strftime("%I:%M:%S %p").lstrip("0"),
+                "messages": messages_list,
+            }
         )
-
-    room_id = (request.GET.get("room") or default_room).strip()
-    current_room_title = "Village Group"
-    current_room_sub = farmer.district
-    active_dm_peer = None
-    if room_id.startswith("dm_"):
-        parts = room_id.split("_")
-        if len(parts) != 3 or farmer.farmer_code not in parts[1:]:
-            return JsonResponse({"error": "Unauthorized room."}, status=403)
-        other_code = parts[2] if parts[1] == farmer.farmer_code else parts[1]
-        active_dm_peer = FarmerProfile.objects.filter(
-            farmer_code=other_code,
-            verification_status=FarmerProfile.STATUS_APPROVED,
-        ).first()
-        if active_dm_peer is None:
-            return JsonResponse({"error": "Peer farmer not found."}, status=404)
-        current_room_title = active_dm_peer.full_name
-        current_room_sub = active_dm_peer.farmer_code
-    elif not room_id.startswith("g_"):
-        room_id = default_room
 
     nearby = list(
         FarmerProfile.objects.filter(
@@ -1021,22 +1170,8 @@ def api_community(request):
             "sub": active_dm_peer.farmer_code,
         }
 
-    recent_messages = list(
-        CommunityMessage.objects.filter(room_id=room_id)
-        .select_related("sender")
-        .order_by("-created_at")[:150]
-    )[::-1]
-    messages_list = [
-        {
-            "id": m.pk,
-            "sender_code": m.sender.farmer_code,
-            "sender_name": m.sender.full_name,
-            "is_me": m.sender_id == farmer.pk,
-            "message": m.message,
-            "created_at": timezone.localtime(m.created_at).strftime("%H:%M"),
-        }
-        for m in recent_messages
-    ]
+    recent_msgs = list(msg_qs.order_by("-created_at", "-id")[:150])[::-1]
+    messages_list = [_serialize_community_message(m, farmer) for m in recent_msgs]
 
     return JsonResponse(
         {
@@ -1044,6 +1179,7 @@ def api_community(request):
             "current_room": room_id,
             "current_room_title": current_room_title,
             "current_room_sub": current_room_sub,
+            "server_time": timezone.localtime(timezone.now()).strftime("%I:%M:%S %p").lstrip("0"),
             "nearby_farmers": nearby,
             "dm_rooms": list(dm_rooms.values()),
             "messages": messages_list,
@@ -1061,21 +1197,23 @@ def api_market(request):
             qs = qs.filter(category=cat)
 
         me = _get_approved_profile(request)
-        listings = [
-            {
-                "id": item.pk,
-                "category": item.category,
-                "item_name": item.item_name,
-                "quantity": float(item.quantity),
-                "unit": item.unit,
-                "price": float(item.price),
-                "seller_name": item.farmer.full_name,
-                "seller_code": item.farmer.farmer_code,
-                "district": item.farmer.district,
-                "is_mine": bool(me and item.farmer_id == me.pk),
-            }
-            for item in qs[:60]
-        ]
+        listings = []
+        for item in qs[:60]:
+            region_label = (item.farmer.state or "Verified Farmer Region").strip()
+            listings.append(
+                {
+                    "id": item.pk,
+                    "category": item.category,
+                    "item_name": item.item_name,
+                    "quantity": float(item.quantity),
+                    "unit": item.unit,
+                    "price": float(item.price),
+                    "seller_name": item.farmer.full_name if me else "Verified Farmer",
+                    "seller_code": item.farmer.farmer_code if me else None,
+                    "district": item.farmer.district if me else region_label,
+                    "is_mine": bool(me and item.farmer_id == me.pk),
+                }
+            )
 
         averages = list(
             qs.values("item_name", "unit")
@@ -1142,22 +1280,24 @@ def api_market(request):
 @require_GET
 def protected_media(request, path: str):
     """Serve private farmer media only to authorized admins or the owning farmer."""
+    import posixpath
+
     if not request.user.is_authenticated:
         return HttpResponseForbidden("Authentication required to view uploaded media.")
 
-    try:
-        full_path = safe_join(str(settings.MEDIA_ROOT), path)
-    except Exception:
+    raw_clean = (path or "").replace("\\", "/")
+    if "\x00" in raw_clean:
+        raise Http404("Invalid media path.")
+    norm_path = posixpath.normpath(raw_clean).lstrip("/")
+    if not norm_path or norm_path == "." or norm_path.startswith("../") or "/../" in norm_path:
         raise Http404("Invalid media path.")
 
-    if not os.path.isfile(full_path):
-        raise Http404("File not found.")
-
-    norm_path = path.replace("\\", "/").lstrip("/")
     is_admin = is_admin_portal_user(request.user)
     farmer = getattr(request.user, "farmer_profile", None)
 
     allowed = False
+    is_chat_attachment = norm_path.startswith("community_files/")
+    chat_msg = None
     if is_admin:
         allowed = True
     elif farmer and farmer.verification_status == FarmerProfile.STATUS_APPROVED:
@@ -1174,12 +1314,32 @@ def protected_media(request, path: str):
                     profile_photo=norm_path,
                 ).exists()
             )
+        elif is_chat_attachment:
+            chat_msg = CommunityMessage.objects.filter(attachment=norm_path).first()
+            if chat_msg:
+                if chat_msg.room_id.startswith("dm_"):
+                    parts = chat_msg.room_id.split("_")
+                    allowed = len(parts) == 3 and farmer.farmer_code in parts[1:]
+                elif chat_msg.room_id.startswith("g_"):
+                    own_group = f"g_{slugify(farmer.district) or 'general'}"
+                    allowed = chat_msg.room_id == own_group
 
     if not allowed:
         return HttpResponseForbidden("You do not have permission to access this file.")
 
-    content_type, _ = mimetypes.guess_type(full_path)
-    return FileResponse(open(full_path, "rb"), content_type=content_type or "application/octet-stream")
+    try:
+        storage_file = default_storage.open(norm_path, "rb")
+    except Exception:
+        raise Http404("File not found.")
+
+    content_type, _ = mimetypes.guess_type(norm_path)
+    resp = FileResponse(storage_file, content_type=content_type or "application/octet-stream")
+    resp["X-Content-Type-Options"] = "nosniff"
+    resp["Cache-Control"] = "private, no-store"
+    if is_chat_attachment and Path(norm_path).suffix.lower() not in COMMUNITY_IMAGE_EXTS:
+        dl_name = (chat_msg.attachment_name if chat_msg and chat_msg.attachment_name else Path(norm_path).name).replace('"', "")
+        resp["Content-Disposition"] = f'attachment; filename="{dl_name}"'
+    return resp
 
 
 # Legacy route helpers redirecting safely

@@ -11,12 +11,11 @@ def generate_farmer_code() -> str:
 
 
 class User(models.Model):
-    """Legacy farmer table preserved for backwards compatibility with existing records."""
+    """Legacy farmer table preserved for backwards compatibility with existing non-credential columns."""
 
     user_id = models.AutoField(primary_key=True)
     user_name = models.CharField(max_length=50)
     user_email = models.EmailField(max_length=50)
-    user_password = models.CharField(max_length=50)
     user_phone = models.CharField(max_length=50)
     user_location = models.CharField(max_length=50, default="Unknown")
     user_profile = models.ImageField(upload_to="images/user")
@@ -148,6 +147,11 @@ class Crop(models.Model):
         blank=True,
         default="",
         help_text="Comma-separated supported disease labels or codes.",
+    )
+    is_ml_supported = models.BooleanField(
+        default=False,
+        db_index=True,
+        help_text="Whether the currently shipped Inception CNN classifier covers this crop.",
     )
     is_active = models.BooleanField(default=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -287,15 +291,20 @@ class CommunityMessage(models.Model):
         blank=True,
         related_name="received_community_messages",
     )
-    message = models.TextField()
+    message = models.TextField(blank=True, default="")
+    attachment = models.FileField(upload_to="community_files/", null=True, blank=True)
+    attachment_name = models.CharField(max_length=160, blank=True, default="")
+    attachment_kind = models.CharField(max_length=20, blank=True, default="")
+    attachment_size = models.PositiveIntegerField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
 
     class Meta:
         db_table = "community_messages"
-        ordering = ["created_at"]
+        ordering = ["created_at", "id"]
 
     def __str__(self) -> str:
-        return f"[{self.room_id}] {self.sender.full_name}: {self.message[:40]}"
+        label = self.message[:40] if self.message else self.attachment_name
+        return f"[{self.room_id}] {self.sender.full_name}: {label}"
 
 
 class MarketListing(models.Model):

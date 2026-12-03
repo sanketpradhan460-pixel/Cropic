@@ -13,12 +13,12 @@
     </div>
     <div class="info">
       <b style="font-size:21px">{{ farmer.full_name }}</b>
-      <div>🆔 Farmer ID: <b>{{ farmer.farmer_code }}</b> · <span class="pill g">Approved</span></div>
-      <div>📍 {{ farmer.district }}{% if farmer.state %}, {{ farmer.state }}{% endif %} · {{ pred_count }} prediction(s)</div>
+      <div>Farmer ID: <b>{{ farmer.farmer_code }}</b> · <span class="pill g">Approved</span></div>
+      <div>Location: {{ farmer.district }}{% if farmer.state %}, {{ farmer.state }}{% endif %} · {{ pred_count }} prediction(s)</div>
     </div>
     <div class="row">
-      <a class="btn" href="{% url 'detect_disease' %}">🔬 Detect Disease</a>
-      <a class="btn o" href="{% url 'my_predictions' %}">📋 Predictions</a>
+      <a class="btn" href="{% url 'detect_disease' %}">Detect Disease</a>
+      <a class="btn o" href="{% url 'my_predictions' %}">Predictions</a>
     </div>
   </div>
 

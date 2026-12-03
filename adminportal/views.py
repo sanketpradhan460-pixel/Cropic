@@ -11,7 +11,7 @@ from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
 from django.db.models.functions import TruncDate
-from django.http import HttpResponse, JsonResponse
+from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.text import slugify
@@ -537,6 +537,14 @@ def predictions_view(request):
     )
 
 
+def _csv_cell(value):
+    """Neutralize spreadsheet formula triggers in exported CSV cells."""
+    text = "" if value is None else str(value)
+    if text and text[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + text
+    return text
+
+
 @admin_role_required(ROLE_SUPER_ADMIN, ROLE_ANALYST)
 def export_predictions_csv(request):
     qs, *_ = _filtered_predictions(request)
@@ -555,13 +563,13 @@ def export_predictions_csv(request):
         farmer_code = p.farmer_profile.farmer_code if p.farmer_profile else "legacy"
         writer.writerow([
             p.pk,
-            farmer_name,
-            farmer_code,
-            p.crop_label or p.plant_type,
-            p.predicted_disease or p.plant_type,
+            _csv_cell(farmer_name),
+            _csv_cell(farmer_code),
+            _csv_cell(p.crop_label or p.plant_type),
+            _csv_cell(p.predicted_disease or p.plant_type),
             f"{round(p.confidence * 100, 1)}%" if p.confidence is not None else "N/A",
             p.inference_status,
-            p.model_version or "N/A",
+            _csv_cell(p.model_version or "N/A"),
             p.timestamp.isoformat(),
         ])
     return response
@@ -594,6 +602,7 @@ def crops_view(request):
         growing_season = (request.POST.get("growing_season") or "").strip()
         description = (request.POST.get("description") or "").strip()
         supported = (request.POST.get("supported_disease_classes") or "").strip()
+        is_ml_supported = request.POST.get("is_ml_supported") in ("1", "true", "on", "yes")
 
         if not name:
             messages.error(request, "Crop name is required.")
@@ -609,6 +618,7 @@ def crops_view(request):
                 crop.growing_season = growing_season
                 crop.description = description
                 crop.supported_disease_classes = supported
+                crop.is_ml_supported = is_ml_supported
                 crop.save()
                 log_audit_event(
                     actor=request.user,
@@ -627,6 +637,7 @@ def crops_view(request):
                     growing_season=growing_season,
                     description=description,
                     supported_disease_classes=supported,
+                    is_ml_supported=is_ml_supported,
                 )
                 log_audit_event(
                     actor=request.user,
@@ -872,17 +883,17 @@ def export_registrations_csv(request):
     writer.writerow(["Farmer Code", "Full Name", "Email", "Phone", "District", "Primary Crop", "Status", "Submitted At", "Reviewed By", "Reviewed At", "Rejection Reason"])
     for f in qs[:5000]:
         writer.writerow([
-            f.farmer_code,
-            f.full_name,
-            f.user.email,
-            f.phone,
-            f.district,
-            f.primary_crop,
+            _csv_cell(f.farmer_code),
+            _csv_cell(f.full_name),
+            _csv_cell(f.user.email),
+            _csv_cell(f.phone),
+            _csv_cell(f.district),
+            _csv_cell(f.primary_crop),
             f.verification_status,
             f.submitted_at.isoformat(),
-            f.reviewed_by.username if f.reviewed_by else "",
+            _csv_cell(f.reviewed_by.username if f.reviewed_by else ""),
             f.reviewed_at.isoformat() if f.reviewed_at else "",
-            f.rejection_reason,
+            _csv_cell(f.rejection_reason),
         ])
     return response
 
@@ -959,6 +970,11 @@ def settings_view(request):
                         messages.error(request, err)
             return redirect("adminportal:settings")
 
+        if form_type in ("create_admin", "update_role") and not is_super:
+            return HttpResponseForbidden(
+                render(request, "adminportal/403.html", {"required_roles": [ROLE_SUPER_ADMIN]}).content
+            )
+
         if form_type == "create_admin" and is_super:
             username = (request.POST.get("username") or "").strip()
             email = (request.POST.get("email") or "").strip().lower()
@@ -1001,18 +1017,36 @@ def settings_view(request):
             target = get_object_or_404(AuthUser, pk=request.POST.get("user_id"))
             role_name = request.POST.get("role")
             if role_name in ALL_ADMIN_ROLES:
+                was_super = target.is_superuser or target.groups.filter(name=ROLE_SUPER_ADMIN).exists()
+                if was_super and role_name != ROLE_SUPER_ADMIN:
+                    other_super_exists = (
+                        AuthUser.objects.filter(is_active=True)
+                        .filter(Q(is_superuser=True) | Q(groups__name=ROLE_SUPER_ADMIN))
+                        .exclude(pk=target.pk)
+                        .distinct()
+                        .exists()
+                    )
+                    if not other_super_exists:
+                        messages.error(
+                            request,
+                            "Cannot demote the last active Super Admin. Assign another Super Admin first.",
+                        )
+                        return redirect("adminportal:settings")
+
                 groups = ensure_admin_roles()
-                target.groups.remove(*groups.values())
-                target.groups.add(groups[role_name])
-                target.is_staff = True
-                target.save(update_fields=["is_staff"])
-                log_audit_event(
-                    actor=request.user,
-                    action="admin_role_updated",
-                    entity_type="AuthUser",
-                    entity_id=target.pk,
-                    summary=f"Updated admin '{target.username}' role to '{role_name}'.",
-                )
+                with transaction.atomic():
+                    target.groups.remove(*groups.values())
+                    target.groups.add(groups[role_name])
+                    target.is_staff = True
+                    target.is_superuser = role_name == ROLE_SUPER_ADMIN
+                    target.save(update_fields=["is_staff", "is_superuser"])
+                    log_audit_event(
+                        actor=request.user,
+                        action="admin_role_updated",
+                        entity_type="AuthUser",
+                        entity_id=target.pk,
+                        summary=f"Updated admin '{target.username}' role to '{role_name}'.",
+                    )
                 messages.success(request, f"Updated role for {target.username}.")
             return redirect("adminportal:settings")
 
@@ -1196,7 +1230,8 @@ def api_crops(request):
         crop.growing_season = data.get("growing_season", crop.growing_season)
         crop.description = data.get("description", crop.description)
         try:
-            crop.save()
+            with transaction.atomic():
+                crop.save()
         except IntegrityError:
             return JsonResponse({"error": f"A crop named '{name}' already exists."}, status=409)
         log_audit_event(
@@ -1208,14 +1243,15 @@ def api_crops(request):
         )
         return JsonResponse({"id": crop.pk, "name": crop.name})
     try:
-        crop = Crop.objects.create(
-            name=name,
-            slug=slugify(name),
-            scientific_name=data.get("scientific_name", ""),
-            category=data.get("category", "Food Crop"),
-            growing_season=data.get("growing_season", ""),
-            description=data.get("description", ""),
-        )
+        with transaction.atomic():
+            crop = Crop.objects.create(
+                name=name,
+                slug=slugify(name),
+                scientific_name=data.get("scientific_name", ""),
+                category=data.get("category", "Food Crop"),
+                growing_season=data.get("growing_season", ""),
+                description=data.get("description", ""),
+            )
     except IntegrityError:
         return JsonResponse({"error": f"A crop named '{name}' already exists."}, status=409)
     log_audit_event(
@@ -1266,7 +1302,8 @@ def api_diseases(request):
         if not d.name or not d.symptoms or not d.treatment_guidance:
             return JsonResponse({"error": "Disease name, symptoms, and treatment_guidance cannot be empty."}, status=400)
         try:
-            d.save()
+            with transaction.atomic():
+                d.save()
         except IntegrityError:
             return JsonResponse({"error": f"'{d.name}' already exists for {crop.name}."}, status=409)
         log_audit_event(
@@ -1286,15 +1323,16 @@ def api_diseases(request):
             status=400,
         )
     try:
-        d = Disease.objects.create(
-            crop=crop,
-            name=name,
-            code=(data.get("code") or "").strip(),
-            symptoms=symptoms,
-            prevention=data.get("prevention", ""),
-            treatment_guidance=treatment_guidance,
-            publication_status=pub_status if pub_status in valid_statuses else Disease.STATUS_DRAFT,
-        )
+        with transaction.atomic():
+            d = Disease.objects.create(
+                crop=crop,
+                name=name,
+                code=(data.get("code") or "").strip(),
+                symptoms=symptoms,
+                prevention=data.get("prevention", ""),
+                treatment_guidance=treatment_guidance,
+                publication_status=pub_status if pub_status in valid_statuses else Disease.STATUS_DRAFT,
+            )
     except IntegrityError:
         return JsonResponse({"error": f"'{name}' already exists for {crop.name}."}, status=409)
     log_audit_event(

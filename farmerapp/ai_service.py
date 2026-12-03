@@ -181,7 +181,7 @@ def ask_crop_mentor(user_message: str, language: str = "en") -> dict[str, str]:
 
     # Structured local/DB knowledge fallback (never fabricates live API responses)
     q = user_message.lower().strip()
-    if any(w in q for w in ("scheme", "pm-kisan", "pm kisan", "pmfby", "loan", "insurance", "subsidy", "প্রকল্প", "যোজনা", "योजना", "ಯೋಜನೆ")):
+    if any(w in q for w in ("scheme", "pm-kisan", "pm kisan", "pmfby", "loan", "insurance", "subsidy", "প্রকল্প", "যোজনা", "प्रकल्प", "योजना", "ಯೋಜನೆ")):
         return {"reply": SCHEME_REPLIES[lang], "source": "knowledge_base"}
     if any(w in q for w in ("price", "mandi", "sell", "market", "agmarknet", "enam", "দাম", "বাজার", "भाव", "मंडी", "बाजार", "ಬೆಲೆ", "ಮಾರುಕಟ್ಟೆ")):
         return {"reply": MARKET_REPLIES[lang], "source": "knowledge_base"}

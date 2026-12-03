@@ -10,8 +10,9 @@ SEED_CROPS = [
         "scientific_name": "Oryza sativa",
         "category": "Cereal",
         "growing_season": "Kharif / Aman / Boro",
-        "description": "Staple paddy crop cultivated across irrigated and rainfed plains.",
-        "supported_disease_classes": "brownspot, blast, blb, healthy",
+        "description": "Staple paddy crop in the knowledge base (not yet included in the 29-class CNN classifier).",
+        "supported_disease_classes": "",
+        "is_ml_supported": False,
         "diseases": [
             {
                 "code": "brownspot",
@@ -41,8 +42,9 @@ SEED_CROPS = [
         "scientific_name": "Solanum tuberosum",
         "category": "Tuber Vegetable",
         "growing_season": "Rabi / Winter",
-        "description": "Major tuber crop vulnerable to early and late blight in humid weather.",
-        "supported_disease_classes": "early, late, healthy, Potato___Early_blight, Potato___Late_blight, Potato___healthy",
+        "description": "Major tuber crop supported by the 29-class Inception CNN classifier.",
+        "supported_disease_classes": "Potato - Early Blight, Potato - Late Blight, Potato - Healthy",
+        "is_ml_supported": True,
         "diseases": [
             {
                 "code": "early",
@@ -65,8 +67,9 @@ SEED_CROPS = [
         "scientific_name": "Solanum lycopersicum",
         "category": "Vegetable",
         "growing_season": "Rabi / Summer / Kharif",
-        "description": "High-value vegetable crop requiring regular monitoring for blights, leaf mold, and curl virus.",
-        "supported_disease_classes": "early, late, leafcurl, healthy, Tomato - Early_blight, Tomato - Late_blight, Tomato - Tomato_Yellow_Leaf_Curl_Virus",
+        "description": "High-value vegetable crop supported by the 29-class Inception CNN classifier.",
+        "supported_disease_classes": "Tomato - Bacterial Spot, Tomato - Early Blight, Tomato - Healthy, Tomato - Late Blight, Tomato - Septoria Leaf Spot, Tomato - Yellow Leaf Curl Virus",
+        "is_ml_supported": True,
         "diseases": [
             {
                 "code": "leafcurl",
@@ -82,8 +85,9 @@ SEED_CROPS = [
         "scientific_name": "Capsicum annuum",
         "category": "Vegetable",
         "growing_season": "All seasons (protected & open field)",
-        "description": "Sweet pepper crop supported by the Inception CNN classifier.",
-        "supported_disease_classes": "Pepper__bell___Bacterial_spot, Pepper__bell___healthy",
+        "description": "Sweet pepper crop supported by the 29-class Inception CNN classifier.",
+        "supported_disease_classes": "Bell Pepper - Bacterial Spot, Bell Pepper - Healthy",
+        "is_ml_supported": True,
         "diseases": [
             {
                 "code": "pepper_bacterial_spot",
@@ -99,8 +103,9 @@ SEED_CROPS = [
         "scientific_name": "Zea mays",
         "category": "Cereal",
         "growing_season": "Kharif / Rabi",
-        "description": "Maize crop covered by the Inception CNN disease classes.",
-        "supported_disease_classes": "Corn_(maize)___Common_rust_, Corn_(maize)___Northern_Leaf_Blight, Corn_(maize)___healthy",
+        "description": "Maize crop covered by the 29-class Inception CNN classifier.",
+        "supported_disease_classes": "Corn (Maize) - Cercospora Leaf Spot, Corn (Maize) - Common Rust, Corn (Maize) - Healthy, Corn (Maize) - Northern Leaf Blight",
+        "is_ml_supported": True,
         "diseases": [
             {
                 "code": "corn_rust",
@@ -116,8 +121,9 @@ SEED_CROPS = [
         "scientific_name": "Gossypium hirsutum",
         "category": "Fibre Crop",
         "growing_season": "Kharif",
-        "description": "Commercial fibre crop included in the Inception CNN classifier.",
-        "supported_disease_classes": "diseased cotton leaf, diseased cotton plant, fresh cotton leaf, fresh cotton plant",
+        "description": "Commercial fibre crop in the agricultural crop catalogue (not supported by the currently shipped 29-class CNN classifier).",
+        "supported_disease_classes": "",
+        "is_ml_supported": False,
         "diseases": [],
     },
     {
@@ -127,6 +133,7 @@ SEED_CROPS = [
         "growing_season": "Temperate / Perennial",
         "description": "Temperate orchard crop covered in the 29-class dataset.",
         "supported_disease_classes": "Apple - Apple Scab, Apple - Black Rot, Apple - Cedar Apple Rust, Apple - Healthy",
+        "is_ml_supported": True,
         "diseases": [
             {
                 "code": "apple_scab",
@@ -144,6 +151,7 @@ SEED_CROPS = [
         "growing_season": "Spring / Summer",
         "description": "Stone fruit covered in the 29-class dataset.",
         "supported_disease_classes": "Cherry - Powdery Mildew, Cherry - Healthy",
+        "is_ml_supported": True,
         "diseases": [
             {
                 "code": "powdery_mildew",
@@ -161,6 +169,7 @@ SEED_CROPS = [
         "growing_season": "Perennial",
         "description": "Vineyard crop covered in the 29-class dataset.",
         "supported_disease_classes": "Grape - Black Rot, Grape - Esca (Black Measles), Grape - Leaf Blight, Grape - Healthy",
+        "is_ml_supported": True,
         "diseases": [
             {
                 "code": "grape_black_rot",
@@ -178,6 +187,7 @@ SEED_CROPS = [
         "growing_season": "Spring / Summer",
         "description": "Stone fruit covered in the 29-class dataset.",
         "supported_disease_classes": "Peach - Bacterial Spot, Peach - Healthy",
+        "is_ml_supported": True,
         "diseases": [],
     },
     {
@@ -187,6 +197,7 @@ SEED_CROPS = [
         "growing_season": "Winter / Spring",
         "description": "High-value berry crop covered in the 29-class dataset.",
         "supported_disease_classes": "Strawberry - Leaf Scorch, Strawberry - Healthy",
+        "is_ml_supported": True,
         "diseases": [
             {
                 "code": "leaf_scorch",
@@ -210,6 +221,7 @@ class Command(BaseCommand):
         crop_count = 0
         disease_count = 0
         for item in SEED_CROPS:
+            ml_supported = bool(item.get("is_ml_supported", False))
             crop, created = Crop.objects.get_or_create(
                 name=item["name"],
                 defaults={
@@ -219,11 +231,25 @@ class Command(BaseCommand):
                     "growing_season": item["growing_season"],
                     "description": item["description"],
                     "supported_disease_classes": item["supported_disease_classes"],
+                    "is_ml_supported": ml_supported,
                     "is_active": True,
                 },
             )
             if created:
                 crop_count += 1
+            else:
+                changed_fields = []
+                if crop.is_ml_supported != ml_supported:
+                    crop.is_ml_supported = ml_supported
+                    changed_fields.append("is_ml_supported")
+                if crop.supported_disease_classes != item["supported_disease_classes"]:
+                    crop.supported_disease_classes = item["supported_disease_classes"]
+                    changed_fields.append("supported_disease_classes")
+                if "included in the Inception CNN classifier" in crop.description:
+                    crop.description = item["description"]
+                    changed_fields.append("description")
+                if changed_fields:
+                    crop.save(update_fields=[*changed_fields, "updated_at"])
             for d in item["diseases"]:
                 _, d_created = Disease.objects.get_or_create(
                     crop=crop,

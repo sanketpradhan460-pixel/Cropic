@@ -1,11 +1,15 @@
 from functools import wraps
+import logging
 from typing import Iterable
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.models import Group
 from django.core.cache import cache
 from django.http import HttpRequest, HttpResponseForbidden, JsonResponse
 from django.shortcuts import redirect, render
+
+logger = logging.getLogger(__name__)
 
 ROLE_SUPER_ADMIN = "Super Admin"
 ROLE_VERIFICATION_ADMIN = "Verification Admin"
@@ -167,10 +171,34 @@ def approved_farmer_required(view_func):
 
 
 def _client_ip(request: HttpRequest) -> str:
-    xff = request.META.get("HTTP_X_FORWARDED_FOR")
+    """Resolve client IP without trusting X-Forwarded-For unless configured for a trusted proxy."""
+    remote_addr = (request.META.get("REMOTE_ADDR") or "").strip() or "unknown"
+    if not getattr(settings, "USE_X_FORWARDED_FOR", False):
+        return remote_addr
+    trusted_proxies = getattr(settings, "TRUSTED_PROXY_IPS", [])
+    if trusted_proxies and remote_addr not in trusted_proxies:
+        return remote_addr
+    xff = request.META.get("HTTP_X_FORWARDED_FOR", "")
     if xff:
-        return xff.split(",")[0].strip()
-    return request.META.get("REMOTE_ADDR", "unknown")
+        candidate = xff.split(",")[0].strip()
+        if candidate:
+            return candidate
+    return remote_addr
+
+
+def _rate_limit_key(scope: str, request: HttpRequest, identifier: str = "") -> str:
+    return f"rl:{scope}:{_client_ip(request)}:{identifier.strip().lower()[:64]}"
+
+
+def _increment_counter(key: str, window: int) -> int:
+    """Atomically increment a cache counter where supported by the cache backend."""
+    cache.add(key, 0, timeout=window)
+    try:
+        return int(cache.incr(key))
+    except Exception:
+        count = int(cache.get(key) or 0) + 1
+        cache.set(key, count, timeout=window)
+        return count
 
 
 def _rate_limit_keys(request: HttpRequest, scope: str, identifier: str = "") -> list[str]:
@@ -182,25 +210,41 @@ def _rate_limit_keys(request: HttpRequest, scope: str, identifier: str = "") -> 
 
 
 def is_rate_limited(request: HttpRequest, scope: str, identifier: str = "", limit: int = 8, window: int = 300) -> bool:
-    """Check whether login attempts for scope+IP+identifier or account exceeded limit."""
+    """Check whether attempts for scope+IP+identifier or account exceeded limit."""
     keys = _rate_limit_keys(request, scope, identifier)
-    if (cache.get(keys[0]) or 0) >= limit:
+    if int(cache.get(keys[0]) or 0) >= limit:
         return True
-    if len(keys) > 1 and (cache.get(keys[1]) or 0) >= limit + 4:
+    if len(keys) > 1 and int(cache.get(keys[1]) or 0) >= limit + 4:
         return True
     return False
 
 
 def record_failed_attempt(request: HttpRequest, scope: str, identifier: str = "", window: int = 300) -> int:
     keys = _rate_limit_keys(request, scope, identifier)
-    primary_count = (cache.get(keys[0]) or 0) + 1
-    cache.set(keys[0], primary_count, timeout=window)
+    primary_count = _increment_counter(keys[0], window)
     if len(keys) > 1:
-        acct_count = (cache.get(keys[1]) or 0) + 1
-        cache.set(keys[1], acct_count, timeout=window)
+        _increment_counter(keys[1], window)
+    if primary_count >= 8:
+        logger.warning("Rate limit threshold reached for scope=%s ip=%s", scope, _client_ip(request))
     return primary_count
 
 
 def clear_failed_attempts(request: HttpRequest, scope: str, identifier: str = "") -> None:
     for key in _rate_limit_keys(request, scope, identifier):
         cache.delete(key)
+
+
+def consume_rate_limit(
+    request: HttpRequest,
+    scope: str,
+    identifier: str = "",
+    limit: int = 20,
+    window: int = 300,
+) -> bool:
+    """Increment request count and return True when the caller is over the allowed limit."""
+    key = _rate_limit_key(scope, request, identifier)
+    count = _increment_counter(key, window)
+    if count > limit:
+        logger.warning("Rate limit exceeded for scope=%s ip=%s", scope, _client_ip(request))
+        return True
+    return False

@@ -9,8 +9,10 @@ Saves best checkpoint after every epoch (monitor='val_accuracy') so progress is 
 import argparse
 from datetime import datetime, timezone
 import json
+import os
 from pathlib import Path
 import shutil
+import tempfile
 
 import numpy as np
 import tensorflow as tf
@@ -216,18 +218,15 @@ def train(args):
     print(f"Discovered {num_classes} classes.")
 
     output_model = Path(args.output_model).resolve()
+    labels_path = Path(args.output_labels).resolve()
+    metrics_path = Path(args.output_metrics).resolve()
     backup_path = output_model.with_suffix(".backup.h5")
-    if output_model.exists() and not backup_path.exists():
-        shutil.copy2(output_model, backup_path)
-        print(f"Backed up original model to: {backup_path}")
 
-    # Load ImageNet backbone (never load backup as backbone if backup was 19-class)
+    # Resolve backbone BEFORE modifying any existing production artifact
     base, backbone_source = load_backbone(backup_path if backup_path.exists() else output_model)
     print(f"Loaded InceptionV3 backbone ({backbone_source})")
 
-    labels_path = Path(args.output_labels).resolve()
     labels_payload = {str(i): cname for i, cname in enumerate(class_names)}
-    labels_path.write_text(json.dumps(labels_payload, indent=2), encoding="utf-8")
 
     base.trainable = False
     inputs = layers.Input(shape=(IMAGE_SIZE[0], IMAGE_SIZE[1], 3))
@@ -245,78 +244,110 @@ def train(args):
     )
 
     class_weights = compute_class_weights_from_dir(train_root, class_names)
-    ckpt = tf.keras.callbacks.ModelCheckpoint(
-        filepath=str(output_model),
-        monitor="val_accuracy",
-        save_best_only=True,
-        mode="max",
-        verbose=1,
-    )
-    callbacks = [
-        ckpt,
-        tf.keras.callbacks.EarlyStopping(monitor="val_accuracy", patience=3, restore_best_weights=True),
-        tf.keras.callbacks.ReduceLROnPlateau(monitor="val_loss", factor=0.5, patience=2, min_lr=1e-6),
-    ]
+    output_model.parent.mkdir(parents=True, exist_ok=True)
+    labels_path.parent.mkdir(parents=True, exist_ok=True)
+    metrics_path.parent.mkdir(parents=True, exist_ok=True)
 
-    print(f"--- Stage 1: Training classification head ({args.epochs} epochs max) ---")
-    model.fit(
-        train_ds,
-        validation_data=val_ds,
-        epochs=args.epochs,
-        class_weight=class_weights,
-        callbacks=callbacks,
-        verbose=1,
-    )
+    with tempfile.TemporaryDirectory(prefix="cropsathi_stage_", dir=str(output_model.parent)) as tmp_dir:
+        stage_dir = Path(tmp_dir)
+        staged_model = stage_dir / output_model.name
+        staged_labels = stage_dir / labels_path.name
+        staged_metrics = stage_dir / metrics_path.name
 
-    if args.finetune_epochs > 0:
-        print(f"--- Stage 2: Fine-tuning upper Inception blocks ({args.finetune_epochs} epochs max) ---")
-        base.trainable = True
-        for layer in base.layers[:-60]:
-            layer.trainable = False
-        model.compile(
-            optimizer=optimizer_cls(learning_rate=args.finetune_lr),
-            loss="sparse_categorical_crossentropy",
-            metrics=["accuracy"],
+        ckpt = tf.keras.callbacks.ModelCheckpoint(
+            filepath=str(staged_model),
+            monitor="val_accuracy",
+            save_best_only=True,
+            mode="max",
+            verbose=1,
         )
+        callbacks = [
+            ckpt,
+            tf.keras.callbacks.EarlyStopping(monitor="val_accuracy", patience=3, restore_best_weights=True),
+            tf.keras.callbacks.ReduceLROnPlateau(monitor="val_loss", factor=0.5, patience=2, min_lr=1e-6),
+        ]
+
+        print(f"--- Stage 1: Training classification head ({args.epochs} epochs max) ---")
         model.fit(
             train_ds,
             validation_data=val_ds,
-            epochs=args.finetune_epochs,
+            epochs=args.epochs,
             class_weight=class_weights,
             callbacks=callbacks,
             verbose=1,
         )
 
-    best_model = tf.keras.models.load_model(str(output_model), compile=False)
-    eval_stats, val_samples = evaluate_streaming(best_model, val_ds, class_names, prefix="val")
+        if args.finetune_epochs > 0:
+            print(f"--- Stage 2: Fine-tuning upper Inception blocks ({args.finetune_epochs} epochs max) ---")
+            base.trainable = True
+            for layer in base.layers[:-60]:
+                layer.trainable = False
+            model.compile(
+                optimizer=optimizer_cls(learning_rate=args.finetune_lr),
+                loss="sparse_categorical_crossentropy",
+                metrics=["accuracy"],
+            )
+            model.fit(
+                train_ds,
+                validation_data=val_ds,
+                epochs=args.finetune_epochs,
+                class_weight=class_weights,
+                callbacks=callbacks,
+                verbose=1,
+            )
 
-    test_metrics = {}
-    if test_ds is not None:
-        test_eval, test_samples = evaluate_streaming(best_model, test_ds, class_names, prefix="test")
-        test_metrics = {
-            "test_samples": test_samples,
-            "test_loss": test_eval["test_loss"],
-            "test_accuracy": test_eval["test_accuracy"],
-            "test_top3_accuracy": test_eval["test_top3_accuracy"],
+        if not staged_model.is_file():
+            raise RuntimeError("Training completed without producing a staged checkpoint; existing artifacts kept intact.")
+
+        best_model = tf.keras.models.load_model(str(staged_model), compile=False)
+        staged_output_count = int(best_model.output_shape[-1])
+        if staged_output_count != num_classes:
+            raise RuntimeError(
+                f"Staged model outputs ({staged_output_count}) do not match dataset class count ({num_classes})."
+            )
+
+        smoke = best_model.predict(np.zeros((1, IMAGE_SIZE[0], IMAGE_SIZE[1], 3), dtype=np.float32), verbose=0)
+        if smoke.shape != (1, num_classes) or not np.all(np.isfinite(smoke)):
+            raise RuntimeError(f"Smoke prediction validation failed with shape {smoke.shape}.")
+
+        eval_stats, val_samples = evaluate_streaming(best_model, val_ds, class_names, prefix="val")
+
+        test_metrics = {}
+        if test_ds is not None:
+            test_eval, test_samples = evaluate_streaming(best_model, test_ds, class_names, prefix="test")
+            test_metrics = {
+                "test_samples": test_samples,
+                "test_loss": test_eval["test_loss"],
+                "test_accuracy": test_eval["test_accuracy"],
+                "test_top3_accuracy": test_eval["test_top3_accuracy"],
+            }
+
+        train_samples = int(sum(1 for p in train_root.rglob("*") if p.is_file() and p.suffix.lower() in VALID_EXTS))
+        if val_root is None:
+            train_samples = max(0, train_samples - val_samples)
+
+        metrics_payload = {
+            "model_version": f"InceptionV3-CropSathi-{num_classes}c",
+            "backbone_source": backbone_source,
+            "num_classes": num_classes,
+            "classes": class_names,
+            "train_samples": train_samples,
+            "val_samples": val_samples,
+            **eval_stats,
+            **test_metrics,
+            "trained_at": datetime.now(timezone.utc).isoformat(),
         }
 
-    train_samples = int(sum(1 for p in train_root.rglob("*") if p.is_file() and p.suffix.lower() in VALID_EXTS))
-    if val_root is None:
-        train_samples = max(0, train_samples - val_samples)
+        staged_labels.write_text(json.dumps(labels_payload, indent=2), encoding="utf-8")
+        staged_metrics.write_text(json.dumps(metrics_payload, indent=2), encoding="utf-8")
 
-    metrics_path = Path(args.output_metrics).resolve()
-    metrics_payload = {
-        "model_version": f"InceptionV3-CropSathi-{num_classes}c",
-        "backbone_source": backbone_source,
-        "num_classes": num_classes,
-        "classes": class_names,
-        "train_samples": train_samples,
-        "val_samples": val_samples,
-        **eval_stats,
-        **test_metrics,
-        "trained_at": datetime.now(timezone.utc).isoformat(),
-    }
-    metrics_path.write_text(json.dumps(metrics_payload, indent=2), encoding="utf-8")
+        if output_model.exists():
+            shutil.copy2(output_model, backup_path)
+            print(f"Backed up previous model to: {backup_path}")
+
+        os.replace(staged_model, output_model)
+        os.replace(staged_labels, labels_path)
+        os.replace(staged_metrics, metrics_path)
 
     print(f"\nSaved model:   {output_model}")
     print(f"Saved labels:  {labels_path}")
